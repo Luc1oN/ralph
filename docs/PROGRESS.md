@@ -51,6 +51,23 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 
 ## Log
 
+### 2026-11-30 — One-tap quick log (Shane's request)
+
+- Home quick log is now for speed; in-depth logging stays behind the Daily Log "+" and an entry's Edit.
+  - **Meal:** one tap logs a meal now (type by time of day, usual grams/food from Ralph's profile).
+  - **Toilet:** tap → Wee or Poo (logged as outside/success). An "accident inside" switch in the same
+    sheet keeps accidents from being logged as successes.
+  - **Sleep:** tap starts a sleep; tap again ("Wake up") ends it and logs the duration. Uses the last
+    sleep location chosen in the full form, so crate stats keep working.
+  - **Training** and **Memory** still open their full forms. **Play** removed from Home (still in the
+    Daily Log "+" menu and filters); Home's Play stat replaced by today's wee · poo counts.
+  - Every quick log shows a confirmation with **Undo** and **Details** (opens the full form for that
+    entry). Repeat taps within 1.5 s are ignored, so a double tap logs once.
+  - "Last meal" / "Last toilet" cards now open that entry's details.
+- Verified on a throwaway household (deleted afterwards): DB had exactly 1 meal after a double tap,
+  wee success, poo accident, a started-then-ended nap; Undo removed a meal; Details opened the sleep form.
+
+
 ### 2026-11-30 — Stages 0–5 built
 
 - Supabase free-plan limit reached → Shane chose to share the PracticePal project; RLS audit of

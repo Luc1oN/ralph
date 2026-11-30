@@ -29,6 +29,7 @@ export function Providers({ children }: { children: ReactNode }) {
             toast:
               "!rounded-2xl !border-border !bg-card !text-foreground !shadow-float !font-sans !text-[14px] !gap-3",
             actionButton: "!rounded-xl !bg-primary-soft !text-primary-strong !font-semibold !px-3 !h-8",
+            cancelButton: "!rounded-xl !bg-muted !text-foreground !font-medium !px-3 !h-8",
             success: "[&_[data-icon]]:!text-sage",
             error: "[&_[data-icon]]:!text-clay",
           },

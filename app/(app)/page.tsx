@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { Bell, Camera, Check, ChevronRight, Droplets, Moon, Plus, Sun, Utensils } from "lucide-react";
+import { Bell, Camera, Check, ChevronRight, Droplets, Moon, Plus, Utensils } from "lucide-react";
 import { toast } from "sonner";
 import { Card, SectionHeader } from "@/components/ui/card";
 import { EmptyState, IconChip, ProgressRing } from "@/components/ui/misc";
 import { StorageImage } from "@/components/storage-image";
 import { EntryRow, useFeed } from "@/components/log/entry-row";
-import { useLogSheet, type LogRequest } from "@/components/log/log-sheet";
+import { useLogSheet } from "@/components/log/log-sheet";
+import { QuickLog } from "@/components/log/quick-log";
 import { SettingsButton } from "@/components/shell/app-shell";
 import { Monogram } from "@/components/shell/brand";
 import { InstallCard } from "@/components/install-card";
-import { KIND_META, TONES, describeActivity, type LogKind } from "@/lib/domain";
+import { TONES, describeActivity, feedFromActivity, type LogKind } from "@/lib/domain";
 import { useMembers, useNow, usePet } from "@/lib/hooks";
 import { useCtx } from "@/lib/session";
 import { accidentFreeStreak, dailyStats, lastOfCategory, openSleep } from "@/lib/stats";
@@ -40,15 +41,6 @@ export default function HomePage() {
   const { entries } = useFeed();
   const recent = entries.slice(0, 6);
   const upcoming = useMemo(() => reminders.filter((r) => !r.completed_at).slice(0, 4), [reminders]);
-
-  const quick: { kind: LogKind; label: string; req: LogRequest; active?: boolean }[] = [
-    { kind: "meal", label: "Meal", req: { kind: "meal" } },
-    { kind: "toilet", label: "Toilet", req: { kind: "toilet" } },
-    { kind: "sleep", label: sleeping ? "Wake up" : "Sleep", req: { kind: "sleep" }, active: Boolean(sleeping) },
-    { kind: "activity", label: "Play", req: { kind: "activity" } },
-    { kind: "training", label: "Training", req: { kind: "training" } },
-    { kind: "memory", label: "Memory", req: { kind: "memory" } },
-  ];
 
   return (
     <div className="space-y-6">
@@ -104,7 +96,7 @@ export default function HomePage() {
           label="Last meal"
           when={lastMeal ? ago(lastMeal.occurred_at, now) : null}
           detail={lastMeal ? [describeActivity(lastMeal, now).title, describeActivity(lastMeal, now).subtitle].filter(Boolean).join(" · ") : "Nothing logged yet"}
-          onClick={() => open({ kind: "meal" })}
+          onClick={() => (lastMeal ? open({ kind: "detail", entry: feedFromActivity(lastMeal, now) }) : open({ kind: "meal" }))}
         />
         <LastCard
           kind="toilet"
@@ -112,7 +104,7 @@ export default function HomePage() {
           label="Last toilet"
           when={lastToilet ? ago(lastToilet.occurred_at, now) : null}
           detail={lastToilet ? [describeActivity(lastToilet, now).title, describeActivity(lastToilet, now).subtitle].filter(Boolean).join(" · ") : "Nothing logged yet"}
-          onClick={() => open({ kind: "toilet" })}
+          onClick={() => (lastToilet ? open({ kind: "detail", entry: feedFromActivity(lastToilet, now) }) : open({ kind: "toilet" }))}
           warn={lastToilet ? describeActivity(lastToilet, now).flag === "accident" : false}
         />
       </section>
@@ -120,25 +112,7 @@ export default function HomePage() {
       {/* Quick log */}
       <section>
         <SectionHeader title="Quick log" />
-        <div className="grid grid-cols-3 gap-3 md:grid-cols-6">
-          {quick.map((q) => {
-            const Icon = q.kind === "sleep" && sleeping ? Sun : KIND_META[q.kind].icon;
-            return (
-              <button
-                key={q.kind}
-                type="button"
-                onClick={() => open(q.req)}
-                className={cn(
-                  "press flex flex-col items-center gap-2.5 rounded-3xl bg-card px-2 pb-3.5 pt-4 shadow-card",
-                  q.active && "ring-2 ring-sleep/40",
-                )}
-              >
-                <IconChip kind={q.kind} icon={Icon} size="lg" />
-                <span className="text-[13px] font-semibold">{q.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <QuickLog sleeping={sleeping} now={now} />
       </section>
 
       {/* Today */}
@@ -171,7 +145,7 @@ export default function HomePage() {
           </div>
           <div className="mt-5 grid grid-cols-3 divide-x divide-border/80 rounded-2xl bg-background/70 py-3 text-center">
             <MiniStat label="Sleep" value={stats.sleepMinutes ? fmtDuration(stats.sleepMinutes) : "–"} />
-            <MiniStat label="Play" value={stats.playMinutes ? fmtDuration(stats.playMinutes) : "–"} />
+            <MiniStat label="Wees · poos" value={stats.toiletTotal ? `${stats.wees} · ${stats.poos}` : "–"} />
             <MiniStat
               label={stats.accidents ? "Accidents" : "Accident-free"}
               value={stats.accidents ? String(stats.accidents) : streak ? `${streak} ${streak === 1 ? "day" : "days"}` : "–"}
