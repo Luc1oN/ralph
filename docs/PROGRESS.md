@@ -12,7 +12,7 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 | 3 · Shared experience (invites, realtime, edit/delete, access control, reconnection) | ✅ Built and verified on two independent sessions |
 | 4 · Development (training, skills, socialisation, milestones, charts) | ✅ Built · Training + Insights verified in-app |
 | 5 · Memories & polish (photos, PWA, icons, empty/loading states) | ✅ Built · photo upload verified |
-| Deploy | see "Next steps" |
+| Deploy | ✅ Live at https://luc1on.github.io/ralph/ (Pages via Actions; build + deploy green) |
 
 ### Verified (2026-11-30)
 
@@ -33,7 +33,7 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 
 ### Next steps
 
-1. Deploy (GitHub repo `Luc1oN/ralph` → Pages via Actions) and check the live URL.
+1. ~~Deploy~~ — done: repo `Luc1oN/ralph`, live site verified (manifest, icons, service worker, routes).
 2. Shane sets up Ralph's Pack **soon after it goes live** (setup stays open until the first household).
 3. Invite Abbie; both add to Home Screen and use "Link another device" codes for the installed app.
 4. Try it on a real iPhone (install, camera photo upload, offline save + sync).
