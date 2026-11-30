@@ -52,13 +52,27 @@ function waitFor(events, predicate, ms = 10_000) {
 function listen(client, householdId, label) {
   const events = [];
   return new Promise((resolve, reject) => {
+    let subscribed = false;
+    let ready = false;
+    const done = () => subscribed && ready && resolve({ ch, events });
     const ch = client
       .channel(`test-${label}-${Date.now()}`)
+      // Realtime reports SUBSCRIBED before the database stream is attached; this system
+      // message ("Subscribed to PostgreSQL") is the real ready signal.
+      .on("system", {}, (m) => {
+        if (m?.extension === "postgres_changes" && m?.status === "ok") {
+          ready = true;
+          done();
+        }
+      })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "activities", filter: `household_id=eq.${householdId}` }, (p) => events.push(p))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "activities", filter: `household_id=eq.${householdId}` }, (p) => events.push(p))
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "activities" }, (p) => events.push(p))
       .subscribe((status, err) => {
-        if (status === "SUBSCRIBED") resolve({ ch, events });
+        if (status === "SUBSCRIBED") {
+          subscribed = true;
+          done();
+        }
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") reject(err ?? new Error(`${label}: ${status}`));
       });
   });
@@ -95,7 +109,6 @@ async function main() {
   const listenA = await listen(A, hid, "A");
   const listenC = await listen(C, hid, "C");
   ok(true, "A, B and C subscribed to live changes");
-  await sleep(500);
 
   const id = crypto.randomUUID();
   must(

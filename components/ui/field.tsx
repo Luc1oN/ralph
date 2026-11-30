@@ -18,11 +18,32 @@ export function Field({
   className?: string;
   htmlFor?: string;
 }) {
+  const auto = React.useId();
+  const labelId = `${auto}-label`;
+  const hintId = hint ? `${auto}-hint` : undefined;
+  // A single text input gets a real <label for>; anything else (chips, steppers) is a named group.
+  const only = React.Children.count(children) === 1 && React.isValidElement(children) ? children : null;
+  const isText = only && (only.type === Input || only.type === Textarea || only.type === "input");
+  const inputId = htmlFor ?? (isText ? ((only.props as { id?: string }).id ?? `${auto}-input`) : undefined);
+  const body = isText
+    ? React.cloneElement(only as React.ReactElement<{ id?: string; "aria-describedby"?: string }>, {
+        id: inputId,
+        "aria-describedby": hintId,
+      })
+    : children;
   return (
     <div className={cn("mb-5", className)}>
-      {label && <Label htmlFor={htmlFor}>{label}</Label>}
-      {children}
-      {hint && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
+      {label && (
+        <Label id={labelId} htmlFor={inputId}>
+          {label}
+        </Label>
+      )}
+      {isText || !label ? body : <div role="group" aria-labelledby={labelId} aria-describedby={hintId}>{body}</div>}
+      {hint && (
+        <p id={hintId} className="mt-1.5 text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

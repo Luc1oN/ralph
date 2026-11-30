@@ -71,7 +71,7 @@ export default function LogPage() {
     const parts = [
       count("meal") && plural(count("meal"), "meal"),
       count("toilet") && `${count("toilet")} toilet${accidents ? ` (${plural(accidents, "accident")})` : ""}`,
-      sleepMins > 0 && `${fmtDuration(sleepMins)} sleep`,
+      sleepMins >= 1 && `${fmtDuration(sleepMins)} sleep`,
       count("training") && plural(count("training"), "training session"),
     ].filter(Boolean);
     return parts.join(" · ");

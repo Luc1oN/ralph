@@ -83,11 +83,18 @@ export const MEAL_TYPES: Option<MealType>[] = [
 ];
 
 export const APPETITES: Option<Appetite>[] = [
-  { value: "all", label: "Ate it all" },
+  { value: "all", label: "All" },
   { value: "most", label: "Most" },
   { value: "some", label: "Some" },
   { value: "none", label: "Refused" },
 ];
+
+const APPETITE_SUMMARY: Record<Appetite, string> = {
+  all: "Ate it all",
+  most: "Ate most",
+  some: "Ate some",
+  none: "Refused",
+};
 
 export const TOILET_TYPES: Option<ToiletType>[] = [
   { value: "wee", label: "Wee" },
@@ -237,7 +244,7 @@ export function describeActivity(a: Activity, now = new Date()): Pick<FeedEntry,
       const d = a.details as MealDetails;
       return {
         title: labelOf(MEAL_TYPES, d.meal_type) || "Meal",
-        subtitle: join(d.grams != null && `${d.grams} g`, d.food, d.appetite && labelOf(APPETITES, d.appetite)),
+        subtitle: join(d.grams != null && `${d.grams} g`, d.food, d.appetite && APPETITE_SUMMARY[d.appetite]),
         flag: null,
         timeLabel: fmtTime(a.occurred_at),
       };

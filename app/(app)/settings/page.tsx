@@ -346,7 +346,7 @@ function CodeCard({ code, expires, message }: { code: string; expires: string; m
     <div className="animate-rise">
       <div className="rounded-3xl bg-card p-5 text-center shadow-card">
         <p className="text-xs text-muted-foreground">One-time code · expires {until(expires)}</p>
-        <p className="mt-2 font-mono text-2xl font-semibold tracking-[0.08em] text-primary-strong">{formatCode(code)}</p>
+        <p className="mt-2 whitespace-nowrap font-mono text-[19px] font-semibold tracking-[0.04em] text-primary-strong sm:text-2xl">{formatCode(code)}</p>
         <p className="mt-3 break-all text-xs text-muted-foreground">{link}</p>
       </div>
       <div className="mt-4 grid gap-2">

@@ -272,13 +272,18 @@ function subscribeRealtime() {
         if (id) removeLocalRow(table, id);
       });
   }
+  // Realtime reports SUBSCRIBED slightly before the database stream is attached. Its
+  // "Subscribed to PostgreSQL" system message is the real ready signal: re-sync then, which
+  // fills anything that changed between our last load (or a disconnect) and now.
+  ch = ch.on("system", {}, (m: { extension?: string; status?: string }) => {
+    if (m?.extension === "postgres_changes" && m?.status === "ok") {
+      setState({ connection: "live" });
+      void refresh();
+    }
+  });
   channel = ch.subscribe((status) => {
     if (status === "SUBSCRIBED") {
-      const wasReconnect = everSubscribed;
       everSubscribed = true;
-      setState({ connection: "live" });
-      // Fill any gap from while we were disconnected.
-      if (wasReconnect) void refresh();
     } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
       setState({ connection: "offline" });
     }

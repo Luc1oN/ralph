@@ -31,6 +31,10 @@ export function StorageImage({
       {url && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          ref={(img) => {
+            // A cached image can finish loading before React attaches onLoad.
+            if (img?.complete && img.naturalWidth > 0 && !loaded) setLoaded(true);
+          }}
           src={url}
           alt={alt}
           loading="lazy"

@@ -64,6 +64,7 @@ export function isStandalone(): boolean {
 
 export function isIOS(): boolean {
   if (typeof navigator === "undefined") return false;
+  if (/android/i.test(navigator.userAgent)) return false;
   return /iphone|ipad|ipod/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
@@ -72,9 +73,9 @@ export function deviceLabel(): string {
   if (typeof navigator === "undefined") return "Device";
   const ua = navigator.userAgent;
   const where = isStandalone() ? "app" : "browser";
+  if (/android/i.test(ua)) return `Android ${where}`;
   if (/iphone/i.test(ua)) return `iPhone ${where}`;
   if (/ipad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return `iPad ${where}`;
-  if (/android/i.test(ua)) return `Android ${where}`;
   if (/macintosh/i.test(ua)) return `Mac ${where}`;
   if (/windows/i.test(ua)) return `Windows ${where}`;
   return `Device ${where}`;

@@ -22,8 +22,8 @@ import { weightLabel } from "@/lib/domain";
 import { useNow } from "@/lib/hooks";
 import { dailyStats, pct, summarise, type DayStats, type PeriodSummary } from "@/lib/stats";
 import { useRows } from "@/lib/store";
-import { addDaysKey, fmtDate, fmtDayMonth, fmtDayShort, fmtDuration, todayKey } from "@/lib/time";
-import { cn } from "@/lib/utils";
+import { addDaysKey, fmtDate, fmtDayMonth, fmtDayShort, fmtDuration, fmtWeekday, todayKey } from "@/lib/time";
+import { cn, plural } from "@/lib/utils";
 
 // Chart colours validated for colour-vision deficiency, contrast and chroma (dataviz validator):
 // toilet success/accident and overnight/nap pairs both pass all checks on the white card surface.
@@ -65,7 +65,7 @@ export default function InsightsPage() {
     () =>
       series.map((d) => ({
         ...d,
-        label: range === "week" ? fmtDayShort(d.day).split(" ")[0] : fmtDayMonth(d.day),
+        label: range === "week" ? fmtWeekday(d.day) : fmtDayMonth(d.day),
         nightHours: +(d.nightMinutes / 60).toFixed(1),
         napHours: +(d.napMinutes / 60).toFixed(1),
       })),
@@ -100,7 +100,7 @@ export default function InsightsPage() {
 
           <ChartCard
             title="Toilet trips"
-            subtitle={current.toiletTotal ? `${current.toiletTotal} trips · ${pct(current.successRate)} successful` : "No toilet trips logged"}
+            subtitle={current.toiletTotal ? `${plural(current.toiletTotal, "trip")} · ${pct(current.successRate)} successful` : "No toilet trips logged"}
             legend={[
               { color: C.success, label: "Success" },
               { color: C.accident, label: "Accident" },
@@ -157,7 +157,7 @@ export default function InsightsPage() {
 
             <ChartCard
               title="Training"
-              subtitle={current.trainingSessions ? `${current.trainingSessions} sessions · ${fmtDuration(current.trainingMinutes)}` : "No sessions logged"}
+              subtitle={current.trainingSessions ? `${plural(current.trainingSessions, "session")} · ${fmtDuration(current.trainingMinutes)}` : "No sessions logged"}
               table={<DataTable rows={series} cols={[["Sessions", (d) => d.trainingSessions], ["Minutes", (d) => d.trainingMinutes]]} />}
               empty={!current.trainingSessions}
               height={180}

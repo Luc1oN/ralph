@@ -24,7 +24,7 @@ import {
 import { useActiveSkills, useMembers, useNow, usePet } from "@/lib/hooks";
 import { accidentFreeStreak, crateStats, dailyStats, pct, summarise } from "@/lib/stats";
 import { insertRow, updateRow, useRows } from "@/lib/store";
-import { addDaysKey, ago, dayKey, dayStart, fmtDate, fmtDayShort, todayKey } from "@/lib/time";
+import { addDaysKey, ago, dayKey, dayStart, fmtDate, fmtDayShort, fmtWeekday, todayKey } from "@/lib/time";
 import { cn, plural } from "@/lib/utils";
 import type { Member, SkillStatus, SocialStatus, Socialisation, TrainingSession, TrainingSkill } from "@/lib/types";
 
@@ -128,7 +128,7 @@ function TrainingTab() {
                         <div className="bg-toilet" style={{ height: `${(d.successes / total) * 100}%` }} />
                         <div className="bg-clay" style={{ height: `${(d.accidents / total) * 100}%` }} />
                       </div>
-                      <span className="text-[10px] text-muted-foreground">{fmtDayShort(d.day).slice(0, 2)}</span>
+                      <span className="text-[10px] text-muted-foreground">{fmtWeekday(d.day).slice(0, 2)}</span>
                     </div>
                   );
                 })}

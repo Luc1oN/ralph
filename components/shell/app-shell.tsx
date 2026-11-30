@@ -49,7 +49,8 @@ function StatusBanner() {
   const pending = useStore((s) => s.pending);
   const status = useStore((s) => s.status);
   if (status !== "ready") return null;
-  if (connection === "live" && !fromCache && pending === 0) return null;
+  // Only speak up when something is actually wrong (not during the first connect).
+  if (connection !== "offline" && !fromCache && pending === 0) return null;
   const offline = connection === "offline" || fromCache;
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center pt-[calc(env(safe-area-inset-top)+8px)] md:left-64">

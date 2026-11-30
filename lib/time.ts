@@ -71,6 +71,10 @@ export function fmtDayShort(key: string): string {
   return fmt({ weekday: "short", day: "numeric", month: "short" }).format(dayStart(key));
 }
 
+export function fmtWeekday(key: string): string {
+  return fmt({ weekday: "short" }).format(dayStart(key));
+}
+
 export function fmtDayMonth(key: string): string {
   return fmt({ day: "numeric", month: "short" }).format(dayStart(key));
 }
