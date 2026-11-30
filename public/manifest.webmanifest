@@ -1,0 +1,23 @@
+{
+  "name": "RALPH",
+  "short_name": "RALPH",
+  "description": "Every little milestone matters. Ralph's shared puppy journal.",
+  "id": "/ralph/",
+  "start_url": "/ralph/",
+  "scope": "/ralph/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4efe7",
+  "theme_color": "#f4efe7",
+  "categories": ["lifestyle", "productivity"],
+  "icons": [
+    { "src": "/ralph/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/ralph/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/ralph/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/ralph/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Daily Log", "url": "/ralph/log/", "icons": [{ "src": "/ralph/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Memories", "url": "/ralph/memories/", "icons": [{ "src": "/ralph/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
