@@ -7,23 +7,26 @@ import { Sheet } from "@/components/ui/sheet";
 import { ToggleRow } from "@/components/ui/chips";
 import { IconChip } from "@/components/ui/misc";
 import { useLogSheet, type LogRequest } from "./log-sheet";
-import { KIND_META, MEAL_TYPES, labelOf, mealTypeForNow, sleepKindForNow, type LogKind } from "@/lib/domain";
+import { KIND_META, MEAL_TYPES, labelOf, mealTypeForNow, type LogKind } from "@/lib/domain";
 import { usePet } from "@/lib/hooks";
 import { loadPrefs } from "@/lib/prefs";
-import { deleteRow, getRow, insertRow, updateRow, type SaveResult } from "@/lib/store";
+import { defaultSleepKind } from "@/lib/sleep";
+import { deleteRow, getRow, insertRow, updateRow, useRows, type SaveResult } from "@/lib/store";
 import { fmtDuration, fmtTime, minutesBetween } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { Activity, MealDetails, SleepDetails, ToiletDetails, ToiletType } from "@/lib/types";
 
 // Home's quick log: the common cases in one tap (or two for toilet). Every quick log shows a
 // confirmation with Undo and Details; Details opens the full form for that entry. The in-depth
-// forms also live behind the Daily Log "+" button.
+// forms also live behind the Daily Log "+" button. While he's down for the night, "Night wee"
+// logs a wee without waking him up in the app: the night carries on and counts it as a wake-up.
 
 const clean = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "")) as T;
 
 export function QuickLog({ sleeping, now }: { sleeping?: Activity; now: Date }) {
   const pet = usePet();
+  const activities = useRows("activities");
   const { open } = useLogSheet();
   const [toiletOpen, setToiletOpen] = useState(false);
   const [accident, setAccident] = useState(false);
@@ -97,6 +100,14 @@ export function QuickLog({ sleeping, now }: { sleeping?: Activity; now: Date }) 
     );
   }
 
+  async function nightWee() {
+    if (!pet) return;
+    const at = new Date().toISOString();
+    const details: ToiletDetails = { type: "wee", location: "outdoors", outcome: "success" };
+    const res = await insertRow("activities", { pet_id: pet.id, category: "toilet", occurred_at: at, details, notes: null });
+    confirm(res, `Night wee logged · ${fmtTime(at)} — still down for the night`, editActivity("toilet"), (id) => void deleteRow("activities", id));
+  }
+
   async function toggleSleep() {
     if (!pet) return;
     const at = new Date().toISOString();
@@ -109,7 +120,7 @@ export function QuickLog({ sleeping, now }: { sleeping?: Activity; now: Date }) 
     // Remember where he usually sleeps (set the last time someone used the full sleep form).
     const prefs = loadPrefs<SleepDetails>("sleep");
     const details = clean<SleepDetails>({
-      kind: sleepKindForNow(),
+      kind: defaultSleepKind(activities),
       location: prefs.location,
       crated: prefs.location === "crate" ? prefs.crated : undefined,
     });
@@ -118,6 +129,7 @@ export function QuickLog({ sleeping, now }: { sleeping?: Activity; now: Date }) 
   }
 
   const SleepIcon = sleeping ? Sun : Moon;
+  const overnight = sleeping && (sleeping.details as SleepDetails).kind === "overnight";
   const tall: { key: string; kind: LogKind; label: string; caption?: string; icon: typeof Moon; active?: boolean; onClick: () => void }[] = [
     { key: "meal", kind: "meal", label: "Meal", icon: KIND_META.meal.icon, onClick: () => void once("meal", logMeal) },
     { key: "toilet", kind: "toilet", label: "Toilet", icon: KIND_META.toilet.icon, onClick: () => setToiletOpen(true) },
@@ -139,6 +151,20 @@ export function QuickLog({ sleeping, now }: { sleeping?: Activity; now: Date }) 
   return (
     <>
       <div className="grid grid-cols-6 gap-3 md:grid-cols-5">
+        {overnight && (
+          <button
+            type="button"
+            onClick={() => void once("nightwee", nightWee)}
+            disabled={busy === "nightwee"}
+            className="press col-span-6 flex items-center gap-3 rounded-3xl bg-card p-3 text-left shadow-card ring-2 ring-sleep/40 disabled:opacity-60 md:col-span-5"
+          >
+            <IconChip kind="toilet" icon={KIND_META.toilet.icon} size="lg" />
+            <span className="min-w-0 leading-tight">
+              <span className="block text-[15px] font-semibold">Night wee</span>
+              <span className="block text-[12px] text-muted-foreground">Logs a wee outside and keeps the night going</span>
+            </span>
+          </button>
+        )}
         {tall.map((q) => (
           <button
             key={q.key}

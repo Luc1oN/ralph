@@ -20,18 +20,19 @@ import { useLogSheet } from "@/components/log/log-sheet";
 import { SettingsButton } from "@/components/shell/app-shell";
 import { weightLabel } from "@/lib/domain";
 import { useNow } from "@/lib/hooks";
+import { wakeText, type Night } from "@/lib/sleep";
 import { dailyStats, pct, summarise, type DayStats, type PeriodSummary } from "@/lib/stats";
 import { useRows } from "@/lib/store";
-import { addDaysKey, fmtDate, fmtDayMonth, fmtDayShort, fmtDuration, fmtWeekday, todayKey } from "@/lib/time";
+import { addDaysKey, fmtDate, fmtDayMonth, fmtDayShort, fmtDuration, fmtTime, fmtWeekday, todayKey } from "@/lib/time";
 import { cn, plural } from "@/lib/utils";
 
 // Chart colours validated for colour-vision deficiency, contrast and chroma (dataviz validator):
-// toilet success/accident and overnight/nap pairs both pass all checks on the white card surface.
+// the toilet success/accident pair passes all checks on the white card surface. Night sleep is a
+// single series (naps are listed under it), so it needs no legend.
 const C = {
   success: "#1a8a6e",
   accident: "#c4622f",
   night: "#3657b5",
-  nap: "#6f8fdc",
   meal: "#9a775a",
   training: "#5e7563",
   weight: "#9a775a",
@@ -67,11 +68,10 @@ export default function InsightsPage() {
         ...d,
         label: range === "week" ? fmtWeekday(d.day) : fmtDayMonth(d.day),
         nightHours: +(d.nightMinutes / 60).toFixed(1),
-        napHours: +(d.napMinutes / 60).toFixed(1),
       })),
     [series, range],
   );
-  const hasAny = current.toiletTotal + current.meals + current.trainingSessions > 0 || series.some((d) => d.sleepMinutes > 0);
+  const hasAny = current.toiletTotal + current.meals + current.trainingSessions > 0 || series.some((d) => d.night || d.naps);
   const barSize = range === "week" ? 18 : 7;
 
   return (
@@ -119,22 +119,44 @@ export default function InsightsPage() {
           </ChartCard>
 
           <ChartCard
-            title="Sleep"
-            subtitle={current.avgSleepMinutes ? `Averaging ${fmtDuration(current.avgSleepMinutes)} a day on days with sleep logged` : "No sleep logged"}
-            legend={[
-              { color: C.night, label: "Overnight" },
-              { color: C.nap, label: "Naps" },
-            ]}
-            table={<DataTable rows={series} cols={[["Overnight", (d) => fmtDuration(d.nightMinutes)], ["Naps", (d) => fmtDuration(d.napMinutes)], ["Total", (d) => fmtDuration(d.sleepMinutes)]]} />}
-            empty={!series.some((d) => d.sleepMinutes > 0)}
+            title="Night sleep"
+            subtitle={
+              current.avgNightMinutes != null
+                ? `Averaging ${fmtDuration(current.avgNightMinutes)} a night · ${wakeUpsText(current.avgWakeUps ?? 0)}`
+                : series.some((d) => d.night)
+                  ? "First night in progress"
+                  : "No nights logged"
+            }
+            table={
+              <DataTable
+                rows={series}
+                first="Night of"
+                compact
+                cols={[
+                  ["Asleep", (d) => (d.night ? `${fmtDuration(d.nightMinutes)}${d.night.ongoing ? "…" : ""}` : "–")],
+                  ["Woke", (d) => (d.night ? d.nightWakeUps : "–")],
+                  ["Bed–up", (d) => (d.night ? <span className="text-[12px]">{fmtTime(d.night.bedtime)}–{d.night.up ? fmtTime(d.night.up) : "…"}</span> : "–")],
+                  ["Naps", (d) => (d.naps ? fmtDuration(d.napMinutes) : "–")],
+                ]}
+              />
+            }
+            empty={!series.some((d) => d.night)}
+            emptyText="Start a sleep when he goes down for the night and tap Wake up in the morning."
+            footer={
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                Each bar is one night, from bedtime to getting up, shown on the evening it started.{" "}
+                {current.napDays
+                  ? `Naps: ${fmtDuration(current.napMinutes)} logged on ${plural(current.napDays, "day")}. Only logged naps count, so that's a minimum.`
+                  : "No naps logged in this period."}
+              </p>
+            }
           >
             <BarChart data={rows} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
               <Grid />
               <XAxis {...xAxisProps(range)} />
               <YAxis {...yAxisProps} unit="h" />
-              <Tooltip cursor={{ fill: "rgb(54 87 181 / 0.06)" }} content={(p) => <Tip active={p.active} payload={p.payload as TipPayload} label={p.label} unit="h" />} />
-              <Bar dataKey="nightHours" name="Overnight" stackId="s" fill={C.night} stroke={C.surface} strokeWidth={2} maxBarSize={barSize} />
-              <Bar dataKey="napHours" name="Naps" stackId="s" fill={C.nap} stroke={C.surface} strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={barSize} />
+              <Tooltip cursor={{ fill: "rgb(54 87 181 / 0.06)" }} content={(p) => <NightTip active={p.active} payload={p.payload as TipPayload} />} />
+              <Bar dataKey="nightHours" name="Asleep" fill={C.night} radius={[4, 4, 0, 0]} maxBarSize={barSize} />
             </BarChart>
           </ChartCard>
 
@@ -234,9 +256,9 @@ function Headlines({ current, previous }: { current: PeriodSummary; previous: Pe
       delta: delta(current.accidents, previous.toiletTotal ? previous.accidents : null, (n) => String(n), false),
     },
     {
-      label: "Sleep per day",
-      value: current.avgSleepMinutes ? fmtDuration(current.avgSleepMinutes) : "–",
-      delta: delta(current.avgSleepMinutes, previous.avgSleepMinutes, (n) => fmtDuration(n)),
+      label: "Night sleep",
+      value: current.avgNightMinutes != null ? fmtDuration(current.avgNightMinutes) : "–",
+      delta: delta(current.avgNightMinutes, previous.avgNightMinutes, (n) => fmtDuration(n)),
     },
     {
       label: "Training",
@@ -272,6 +294,7 @@ function ChartCard({
   empty,
   emptyText,
   height = 220,
+  footer,
   children,
 }: {
   title: string;
@@ -282,6 +305,7 @@ function ChartCard({
   empty?: boolean;
   emptyText?: string;
   height?: number;
+  footer?: ReactNode;
   children: React.ReactElement;
 }) {
   const [asTable, setAsTable] = useState(false);
@@ -310,7 +334,7 @@ function ChartCard({
       {empty ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{emptyText ?? "Nothing logged in this period yet."}</p>
       ) : asTable ? (
-        <div className="max-h-72 overflow-y-auto">{table}</div>
+        <div className="max-h-72 overflow-auto">{table}</div>
       ) : (
         <>
           {legend && (
@@ -330,18 +354,31 @@ function ChartCard({
           </div>
         </>
       )}
+      {!empty && footer}
     </Card>
   );
 }
 
-function DataTable({ rows, cols }: { rows: DayStats[]; cols: [string, (d: DayStats) => ReactNode][] }) {
+function DataTable({
+  rows,
+  cols,
+  first = "Day",
+  compact = false,
+}: {
+  rows: DayStats[];
+  cols: [string, (d: DayStats) => ReactNode][];
+  first?: string;
+  /** Many columns: short day labels, no wrapping (fits a phone). */
+  compact?: boolean;
+}) {
+  const cell = compact ? "whitespace-nowrap pl-1.5" : "";
   return (
-    <table className="w-full text-sm">
+    <table className={cn("w-full", compact ? "text-[13px]" : "text-sm")}>
       <thead>
         <tr className="text-left text-xs text-muted-foreground">
-          <th className="pb-2 font-medium">Day</th>
+          <th className={cn("pb-2 font-medium", compact && "whitespace-nowrap")}>{first}</th>
           {cols.map(([h]) => (
-            <th key={h} className="pb-2 text-right font-medium">
+            <th key={h} className={cn("pb-2 text-right font-medium", cell)}>
               {h}
             </th>
           ))}
@@ -350,9 +387,11 @@ function DataTable({ rows, cols }: { rows: DayStats[]; cols: [string, (d: DaySta
       <tbody>
         {[...rows].reverse().map((d) => (
           <tr key={d.day} className="border-t border-border/60">
-            <td className="py-2 text-muted-foreground">{fmtDayShort(d.day)}</td>
+            <td className={cn("py-2 text-muted-foreground", compact && "whitespace-nowrap")}>
+              {compact ? `${fmtWeekday(d.day)} ${Number(d.day.slice(8))}` : fmtDayShort(d.day)}
+            </td>
             {cols.map(([h, f]) => (
-              <td key={h} className="py-2 text-right font-medium tabular">
+              <td key={h} className={cn("py-2 text-right font-medium tabular", cell)}>
                 {f(d)}
               </td>
             ))}
@@ -398,6 +437,44 @@ function Tip({ active, payload, label, unit }: { active?: boolean; payload?: Tip
           {String(p.name)}: <span className="font-medium tabular text-foreground">{String(p.value)}{unit}</span>
         </p>
       ))}
+    </div>
+  );
+}
+
+/** "slept through every night", "1.3 wake-ups a night". */
+function wakeUpsText(avg: number): string {
+  if (avg === 0) return "slept through every night";
+  const n = Math.round(avg * 10) / 10;
+  return `${n} ${n === 1 ? "wake-up" : "wake-ups"} a night`;
+}
+
+function NightTip({ active, payload }: { active?: boolean; payload?: TipPayload }) {
+  const row = payload?.[0]?.payload as (DayStats & { day: string }) | undefined;
+  if (!active || !row) return null;
+  const night: Night | null = row.night;
+  return (
+    <div className="max-w-56 rounded-2xl border border-border bg-card px-3 py-2 text-xs shadow-float">
+      <p className="mb-1 font-semibold text-foreground">{fmtDayShort(row.day)} night</p>
+      {night ? (
+        <>
+          <p className="text-muted-foreground">
+            Asleep <span className="font-medium tabular text-foreground">{fmtDuration(night.asleepMinutes)}</span>
+            {night.ongoing ? " so far" : ""}
+          </p>
+          <p className="text-muted-foreground">
+            {fmtTime(night.bedtime)} → {night.up ? fmtTime(night.up) : "still asleep"} · {wakeText(night.wakeUps.length)}
+          </p>
+          {night.wakeUps.length > 0 && (
+            <p className="mt-1 text-muted-foreground">
+              {night.wakeUps
+                .map((w) => `${fmtTime(w.at)}${w.minutes != null ? ` for ${fmtDuration(w.minutes)}` : ""}${w.toilet ? " (toilet)" : ""}`)
+                .join(", ")}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="text-muted-foreground">No night logged</p>
+      )}
     </div>
   );
 }

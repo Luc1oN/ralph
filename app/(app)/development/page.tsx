@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Archive, Droplets, GraduationCap, Moon, Plus, Sparkles, Sprout } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,11 @@ type Tab = "training" | "social" | "milestones";
 
 export default function DevelopmentPage() {
   const [tab, setTab] = useState<Tab>("training");
+  // Home's socialisation card links straight to its tab (/development/?tab=social).
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "training" || t === "social" || t === "milestones") setTab(t);
+  }, []);
   return (
     <div>
       <PageTitle title="Development" subtitle="How Ralph is growing" action={<SettingsButton />} />

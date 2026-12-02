@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
-import { Bell, Camera, ChevronRight, Droplets, Moon, Plus, Utensils } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { AlarmClock, Bell, Camera, ChevronRight, Droplets, Moon, Plus, Sprout, Utensils } from "lucide-react";
 import { Card, SectionHeader } from "@/components/ui/card";
 import { EmptyState, IconChip, ProgressRing } from "@/components/ui/misc";
 import { StorageImage } from "@/components/storage-image";
@@ -16,9 +16,10 @@ import { ReminderRow } from "@/components/reminders";
 import { TONES, describeActivity, feedFromActivity, type LogKind } from "@/lib/domain";
 import { useMembers, useNow, usePet } from "@/lib/hooks";
 import { useCtx } from "@/lib/session";
-import { accidentFreeStreak, dailyStats, lastOfCategory, openSleep } from "@/lib/stats";
+import { wakeText } from "@/lib/sleep";
+import { accidentFreeStreak, dailyStats, lastOfCategory, openSleep, socialWindow, toiletHint, SOCIAL_WINDOW_CLOSING_DAYS, SOCIAL_WINDOW_SHUT_DAYS, type SocialWindow } from "@/lib/stats";
 import { useRows } from "@/lib/store";
-import { ago, ageText, fmtDayLong, fmtDuration, greeting, homeForText, minutesBetween, todayKey } from "@/lib/time";
+import { addDaysKey, ago, ageText, fmtDayLong, fmtDayShort, fmtDuration, greeting, homeForText, minutesBetween, todayKey } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 export default function HomePage() {
@@ -28,11 +29,19 @@ export default function HomePage() {
   const activities = useRows("activities");
   const sessions = useRows("training_sessions");
   const reminders = useRows("reminders");
+  const socialItems = useRows("socialisation_experiences");
   const members = useMembers();
   const { open } = useLogSheet();
   const today = todayKey(now);
 
-  const stats = useMemo(() => dailyStats(today, today, activities, sessions, now)[0], [today, activities, sessions, now]);
+  // Yesterday too: "last night" is the night that started yesterday evening (it's still going at 3am).
+  const [yesterday, stats] = useMemo(
+    () => dailyStats(addDaysKey(today, -1), today, activities, sessions, now),
+    [today, activities, sessions, now],
+  );
+  const lastNight = yesterday.night;
+  const toilet = useMemo(() => toiletHint(activities, now), [activities, now]);
+  const social = useMemo(() => socialWindow(pet?.date_of_birth, socialItems, today), [pet?.date_of_birth, socialItems, today]);
   const streak = useMemo(() => accidentFreeStreak(activities, today), [activities, today]);
   const sleeping = openSleep(activities);
   const lastMeal = lastOfCategory(activities, "meal");
@@ -105,6 +114,17 @@ export default function HomePage() {
           detail={lastToilet ? [describeActivity(lastToilet, now).title, describeActivity(lastToilet, now).subtitle].filter(Boolean).join(" · ") : "Nothing logged yet"}
           onClick={() => (lastToilet ? open({ kind: "detail", entry: feedFromActivity(lastToilet, now) }) : open({ kind: "toilet" }))}
           warn={lastToilet ? describeActivity(lastToilet, now).flag === "accident" : false}
+          highlight={toilet?.due}
+          extra={
+            toilet &&
+            (toilet.due ? (
+              <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                <AlarmClock className="size-3.5 shrink-0 text-activity" /> Due out · usually every {fmtDuration(toilet.usualMinutes)}
+              </span>
+            ) : (
+              <>Usually every {fmtDuration(toilet.usualMinutes)}</>
+            ))
+          }
         />
       </section>
 
@@ -143,7 +163,11 @@ export default function HomePage() {
             />
           </div>
           <div className="mt-5 grid grid-cols-3 divide-x divide-border/80 rounded-2xl bg-background/70 py-3 text-center">
-            <MiniStat label="Sleep" value={stats.sleepMinutes ? fmtDuration(stats.sleepMinutes) : "–"} />
+            <MiniStat
+              label={lastNight?.ongoing ? "So far tonight" : "Last night"}
+              value={lastNight ? fmtDuration(lastNight.asleepMinutes) : "–"}
+              note={lastNight ? wakeText(lastNight.wakeUps.length) : undefined}
+            />
             <MiniStat label="Wees · poos" value={stats.toiletTotal ? `${stats.wees} · ${stats.poos}` : "–"} />
             <MiniStat
               label={stats.accidents ? "Accidents" : "Accident-free"}
@@ -153,6 +177,8 @@ export default function HomePage() {
           </div>
         </Card>
       </section>
+
+      {social && <SocialCountdown w={social} />}
 
       <InstallCard />
 
@@ -219,6 +245,8 @@ function LastCard({
   detail,
   onClick,
   warn,
+  highlight,
+  extra,
 }: {
   kind: LogKind;
   icon: typeof Utensils;
@@ -227,15 +255,23 @@ function LastCard({
   detail: string;
   onClick: () => void;
   warn?: boolean;
+  /** Draws attention to the card (he's due out). */
+  highlight?: boolean;
+  extra?: ReactNode;
 }) {
   return (
-    <button type="button" onClick={onClick} className="press rounded-3xl bg-card p-4 text-left shadow-card">
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn("press rounded-3xl p-4 text-left shadow-card", highlight ? "bg-activity-soft ring-2 ring-activity/45" : "bg-card")}
+    >
       <div className="flex items-center gap-2">
         <IconChip kind={kind} icon={icon} size="sm" />
         <span className="text-[13px] font-medium text-muted-foreground">{label}</span>
       </div>
       <p className="mt-3 font-display text-[22px] font-semibold leading-tight">{when ?? "—"}</p>
       <p className={cn("mt-0.5 truncate text-[13px]", warn ? "text-clay" : "text-muted-foreground")}>{detail}</p>
+      {extra && <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{extra}</p>}
     </button>
   );
 }
@@ -266,11 +302,79 @@ function Ring({
   );
 }
 
-function MiniStat({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
+function MiniStat({ label, value, warn, note }: { label: string; value: string; warn?: boolean; note?: string }) {
   return (
     <div className="px-2">
       <p className={cn("font-display text-lg font-semibold tabular", warn && "text-clay")}>{value}</p>
       <p className="text-[11px] text-muted-foreground">{label}</p>
+      {note && <p className="text-[11px] text-subtle-foreground">{note}</p>}
     </div>
+  );
+}
+
+/** Home countdown to the end of the socialisation window, with what's still to introduce. */
+function SocialCountdown({ w }: { w: SocialWindow }) {
+  const at = (days: number) => `${Math.min(100, (days / SOCIAL_WINDOW_SHUT_DAYS) * 100)}%`;
+  const names = w.toIntroduce.slice(0, 4).map((i) => i.name);
+  const more = w.toIntroduce.length - names.length;
+  return (
+    <section>
+      <SectionHeader
+        title="Socialisation"
+        action={
+          <Link href="/development/?tab=social" className="inline-flex items-center text-sm font-medium text-primary">
+            Checklist <ChevronRight className="size-4" />
+          </Link>
+        }
+      />
+      <Link href="/development/?tab=social" className="press block rounded-3xl bg-card p-5 shadow-card">
+        <div className="flex items-start gap-3">
+          <IconChip kind="training" icon={Sprout} size="sm" />
+          <div className="min-w-0">
+            <p className="font-display text-[22px] font-semibold leading-tight">
+              {w.daysLeft === 0 ? "Last day of the window" : `${w.daysLeft} ${w.daysLeft === 1 ? "day" : "days"} left`}
+            </p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              {w.phase === "open"
+                ? `Getting used to new things is easiest before about 12 weeks. The window is mostly shut by 16 weeks, on ${fmtDayShort(w.shutsOn)}.`
+                : `The window is closing now. It's mostly shut by 16 weeks, on ${fmtDayShort(w.shutsOn)}.`}
+            </p>
+          </div>
+        </div>
+
+        {/* 0 → 16 weeks, with the closing stretch (12–16) shaded */}
+        <div className="mt-4" aria-hidden>
+          <div className="relative h-2 rounded-full bg-muted">
+            <div className="absolute inset-y-0 right-0 rounded-r-full bg-secondary" style={{ left: at(SOCIAL_WINDOW_CLOSING_DAYS) }} />
+            <div className="absolute inset-y-0 left-0 rounded-l-full bg-sage" style={{ width: at(w.ageDays) }} />
+            <span
+              className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-foreground"
+              style={{ left: at(w.ageDays) }}
+            />
+          </div>
+          <div className="relative mt-1.5 h-4 text-[11px] text-muted-foreground">
+            <span className="absolute left-0">Birth</span>
+            <span className="absolute -translate-x-1/2" style={{ left: at(8 * 7) }}>8 wks</span>
+            <span className="absolute -translate-x-1/2" style={{ left: at(SOCIAL_WINDOW_CLOSING_DAYS) }}>12</span>
+            <span className="absolute right-0">16 wks</span>
+          </div>
+        </div>
+
+        <p className="mt-4 text-[14px] font-semibold">
+          {w.toIntroduce.length ? `${w.toIntroduce.length} still to introduce` : "Everything's been introduced"}
+          {w.needsPractice.length ? <span className="font-normal text-muted-foreground"> · {w.needsPractice.length} {w.needsPractice.length === 1 ? "needs" : "need"} practice</span> : null}
+        </p>
+        {names.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {names.map((n) => (
+              <span key={n} className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+                {n}
+              </span>
+            ))}
+            {more > 0 && <span className="rounded-full px-1.5 py-1 text-xs text-muted-foreground">+{more} more</span>}
+          </div>
+        )}
+      </Link>
+    </section>
   );
 }

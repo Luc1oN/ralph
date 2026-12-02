@@ -206,12 +206,6 @@ export function mealTypeForNow(now = new Date()): MealType {
   return "extra";
 }
 
-/** Overnight if it starts between 19:00 and 05:00. */
-export function sleepKindForNow(now = new Date()): "nap" | "overnight" {
-  const h = hourInTz(now);
-  return h >= 19 || h < 5 ? "overnight" : "nap";
-}
-
 // ---------------------------------------------------------------------------
 // Feed entries: one shape for the timeline, whatever table they came from.
 // ---------------------------------------------------------------------------

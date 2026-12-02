@@ -1,5 +1,6 @@
 import { APP_NAME, TIMEZONE } from "./config";
 import { SKILL_STATUSES, SOCIAL_STATUSES, SUCCESS_LEVELS } from "./domain";
+import { summariseSleep, type Night } from "./sleep";
 import { dailyStats, type DayStats } from "./stats";
 import { addDaysKey, dayKey, diffDaysKey, fmtTime, minutesBetween, todayKey, toInputValue } from "./time";
 import type {
@@ -118,12 +119,34 @@ function dayRow(d: DayStats, dob: string | null, logged: boolean): Record<string
     accidents: d.accidents,
     indoor_accidents: d.indoorAccidents,
     toilet_success_rate: d.toiletTotal ? round1((d.successes / d.toiletTotal) * 100) : null,
-    sleep_hours: round1(d.sleepMinutes / 60),
+    // The night that started this evening (see about.caveats), and naps that started this day.
+    night_sleep_hours: d.night ? round1(d.night.asleepMinutes / 60) : null,
+    night_wake_ups: d.night ? d.night.wakeUps.length : null,
+    bedtime: d.night ? fmtTime(d.night.bedtime) : null,
+    up_next_morning: d.night?.up ? fmtTime(d.night.up) : null,
+    night_in_progress: d.night ? d.night.ongoing : null,
+    naps_logged: d.naps,
     nap_hours: round1(d.napMinutes / 60),
-    night_hours: round1(d.nightMinutes / 60),
     play_minutes: d.playMinutes,
     training_sessions: d.trainingSessions,
     training_minutes: d.trainingMinutes,
+  };
+}
+
+function nightRow(x: Night, dob: string | null): Record<string, Cell> {
+  return {
+    night_of: x.night,
+    ...ageOn(dob, x.night),
+    bedtime: local(x.bedtime),
+    up: local(x.up),
+    asleep_hours: round1(x.asleepMinutes / 60),
+    wake_ups: x.wakeUps.length,
+    wake_up_details: x.wakeUps.length
+      ? x.wakeUps
+          .map((w) => `${fmtTime(w.at)}${w.minutes != null ? ` for ${w.minutes} min` : ""}${w.toilet ? " (toilet)" : ""}`)
+          .join("; ")
+      : null,
+    in_progress: x.ongoing,
   };
 }
 
@@ -132,7 +155,7 @@ function dayRow(d: DayStats, dob: string | null, logged: boolean): Record<string
  * weeks when the birthday is known (week n = n…n+1 weeks old), otherwise by calendar week from Monday.
  * Weeks with only a weigh-in still appear, so the growth curve has every point.
  */
-function weeklyRows(days: DayStats[], loggedDays: Set<string>, sleepDays: Set<string>, dob: string | null, weights: WeightRecord[]) {
+function weeklyRows(days: DayStats[], loggedDays: Set<string>, dob: string | null, weights: WeightRecord[]) {
   const weekStart = (day: string) =>
     dob
       ? addDaysKey(dob, Math.floor(diffDaysKey(day, dob) / 7) * 7)
@@ -156,7 +179,7 @@ function weeklyRows(days: DayStats[], loggedDays: Set<string>, sleepDays: Set<st
     const n = list.length;
     const sum = (f: (d: DayStats) => number) => list.reduce((s, d) => s + f(d), 0);
     const avg = (f: (d: DayStats) => number) => (n ? round1(sum(f) / n) : null);
-    const withSleep = list.filter((d) => sleepDays.has(d.day));
+    const nights = list.flatMap((d) => (d.night && !d.night.ongoing ? [d.night] : []));
     const toilet = sum((d) => d.toiletTotal);
     const weight = lastWeight.get(start);
     out.push({
@@ -170,8 +193,11 @@ function weeklyRows(days: DayStats[], loggedDays: Set<string>, sleepDays: Set<st
       avg_poos_per_day: avg((d) => d.poos),
       toilet_success_rate: toilet ? round1((sum((d) => d.successes) / toilet) * 100) : null,
       accidents: n ? sum((d) => d.accidents) : null,
-      days_with_sleep_logged: withSleep.length,
-      avg_sleep_hours_per_day: withSleep.length ? round1(withSleep.reduce((s, d) => s + d.sleepMinutes, 0) / 60 / withSleep.length) : null,
+      nights_logged: nights.length,
+      avg_night_sleep_hours: nights.length ? round1(nights.reduce((s, x) => s + x.asleepMinutes, 0) / 60 / nights.length) : null,
+      avg_night_wake_ups: nights.length ? round1(nights.reduce((s, x) => s + x.wakeUps.length, 0) / nights.length) : null,
+      naps_logged: n ? sum((d) => d.naps) : null,
+      nap_hours_logged: n ? round1(sum((d) => d.napMinutes) / 60) : null,
       play_minutes: n ? sum((d) => d.playMinutes) : null,
       training_sessions: n ? sum((d) => d.trainingSessions) : null,
       training_minutes: n ? sum((d) => d.trainingMinutes) : null,
@@ -202,22 +228,19 @@ export function assembleExport(data: ExportData, now: Date = new Date()): Export
   const today = todayKey(now);
   const skillName = new Map(skills.map((s) => [s.id, s.name]));
 
-  // Days covered: from the first thing logged to today.
-  const loggedDays = new Set<string>([...activities.map((a) => dayKey(a.occurred_at)), ...sessions.map((s) => dayKey(s.occurred_at))]);
-  const sleepDays = new Set<string>();
-  for (const a of activities) {
-    if (a.category !== "sleep") continue;
-    const end = dayKey(a.ended_at ?? now.toISOString());
-    for (let d = dayKey(a.occurred_at); d <= end; d = addDaysKey(d, 1)) {
-      sleepDays.add(d);
-      loggedDays.add(d);
-    }
-  }
+  // Days covered: from the first thing logged to today. A night counts for the evening it started.
+  const sleep = summariseSleep(activities, now);
+  const loggedDays = new Set<string>([
+    ...activities.map((a) => dayKey(a.occurred_at)),
+    ...sessions.map((s) => dayKey(s.occurred_at)),
+    ...sleep.nights.keys(),
+  ]);
   const firstDay = [...loggedDays].sort()[0] ?? null;
   const days = firstDay ? dailyStats(firstDay, today, activities, sessions, now) : [];
 
   const daily = days.map((d) => dayRow(d, dob, loggedDays.has(d.day)));
-  const weekly = weeklyRows(days, loggedDays, sleepDays, dob, weights);
+  const weekly = weeklyRows(days, loggedDays, dob, weights);
+  const nightRows = [...sleep.nights.values()].map((x) => nightRow(x, dob));
   const activityRows = activities.map((a) => activityRow(a, dob, members, now));
   const weightRows = weights.map((w) => ({ date: w.measured_on, ...ageOn(dob, w.measured_on), weight_kg: Number(w.weight_kg), notes: w.notes }));
   const trainingRows = sessions.map((s) => {
@@ -283,16 +306,17 @@ export function assembleExport(data: ExportData, now: Date = new Date()): Export
   const json = {
     export: {
       app: APP_NAME,
-      format_version: 1,
+      format_version: 2,
       exported_at: now.toISOString(),
       timezone: TIMEZONE,
       first_day_logged: firstDay,
       last_day: today,
     },
     about: {
+      format_notes: "Format 2 counts sleep by night (see caveats). Format 1 split sleep at midnight.",
       purpose: `Everything logged in ${APP_NAME} for ${name}${breed ? ` (${breed})` : ""}, ready to compare with what is typical for the breed at the same age.`,
       how_to_compare:
-        "Every record carries age_days and age_weeks (age on that day, from date_of_birth). Line those up with breed and age norms: weight against a growth chart for the breed and sex, daily sleep, meals and food amounts, toilet-training success and accidents, and training and socialisation progress for that age. weekly_summary is the quickest place to start.",
+        "Every record carries age_days and age_weeks (age on that day, from date_of_birth). Line those up with breed and age norms: weight against a growth chart for the breed and sex, daily sleep, meals and food amounts, toilet-training success and accidents, and training and socialisation progress for that age. weekly_summary is the quickest place to start; nights has one row per night with bedtime, wake-ups and time asleep.",
       units: {
         weight: "kg",
         food: "grams",
@@ -302,8 +326,10 @@ export function assembleExport(data: ExportData, now: Date = new Date()): Export
       },
       caveats: [
         "Only what was logged. A day with no entries has has_logs = false and is left out of the weekly averages. A week with only a weigh-in has days_logged = 0 and empty averages.",
-        "Sleep totals only include sleeps that were logged; days with some naps missed will under-count. avg_sleep_hours_per_day only uses days with at least one sleep logged.",
-        "Sleep that crosses midnight is split between the two days.",
+        "Sleep is counted by night, never split at midnight. A night runs from his first overnight sleep to his last and belongs to the evening it started; overnight sleeps that start before midday join the previous evening's night. In daily_summary the night_ fields are the night that started that evening.",
+        "Night wake-ups are the gaps between that night's sleeps, plus toilet trips logged while he was asleep. A toilet trip logged without ending the sleep has no known length, so asleep_hours includes those few minutes.",
+        "Naps count on the day they started. Naps are often not all logged, so nap totals are a minimum; don't add them to night sleep and compare the result with a 24-hour sleep norm unless naps were logged consistently.",
+        "A night still in progress at export has night_in_progress / in_progress = true and is left out of the weekly averages.",
         "toilet_success_rate = successes (outside or on a pad) ÷ all toilet entries.",
         "Training success is the 1–4 rating picked when logging: 1 Struggled, 2 Getting there, 3 Good, 4 Nailed it.",
       ],
@@ -327,6 +353,7 @@ export function assembleExport(data: ExportData, now: Date = new Date()): Export
     household_members: members.map((m) => m.display_name),
     weekly_summary: weekly,
     daily_summary: daily,
+    nights: nightRows,
     weights: weightRows,
     activities: activityRows,
     training_sessions: trainingRows,
@@ -341,6 +368,7 @@ export function assembleExport(data: ExportData, now: Date = new Date()): Export
     csv: {
       weekly: weekly,
       daily: daily,
+      nights: nightRows,
       weights: weightRows,
       activities: activityRows,
       training: trainingRows,

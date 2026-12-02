@@ -1,4 +1,5 @@
-// Offline checks for reminder repeats, the Calendar month view and the data export.
+// Offline checks for reminder repeats, the Calendar month view, night-based sleep, the toilet
+// "due out" hint, the socialisation countdown and the data export.
 // Run with `npm run test:logic`. No network or database: everything here is pure functions.
 // All times are Europe/Dublin whatever the computer's own timezone is (try TZ=America/New_York).
 import { createRequire } from "node:module";
@@ -12,6 +13,8 @@ const jiti = createJiti(ROOT + "/package.json", { alias: { "@/": ROOT + "/" } })
 const R = await jiti.import(ROOT + "/lib/reminders.ts");
 const T = await jiti.import(ROOT + "/lib/time.ts");
 const E = await jiti.import(ROOT + "/lib/export.ts");
+const S = await jiti.import(ROOT + "/lib/sleep.ts");
+const ST = await jiti.import(ROOT + "/lib/stats.ts");
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("  ✓", name); };
@@ -88,6 +91,124 @@ ok("new reminder default time: 09:00, or the next hour today", () => {
   assert.equal(dublin(R.defaultDue("2026-11-20", "2026-12-02", now)), "2026-11-20T09:00");
 });
 
+console.log("Sleep");
+const A = (id, category, at, details, end) => ({ id, household_id: "h", pet_id: "p", category, occurred_at: T.fromInputValue(at),
+  ended_at: end ? T.fromInputValue(end) : null, details, notes: null,
+  created_at: "2026-11-30T00:00:00Z", created_by: "m1", updated_at: "2026-11-30T00:00:00Z", updated_by: "m1" });
+const over = (id, from, to) => A(id, "sleep", from, { kind: "overnight" }, to);
+const nap = (id, from, to) => A(id, "sleep", from, { kind: "nap" }, to);
+const wee = (id, at) => A(id, "toilet", at, { type: "wee", location: "outdoors", outcome: "success" });
+const at = (s) => new Date(T.fromInputValue(s));
+
+ok("Tuesday night (woke 3:30 for a wee, back down 3:37) is one night: 8h 23m, woke once", () => {
+  const acts = [over("s1", "2026-12-01T23:00", "2026-12-02T03:30"), wee("t1", "2026-12-02T03:32"),
+    over("s2", "2026-12-02T03:37", "2026-12-02T07:30"), wee("t2", "2026-12-02T07:34")];
+  const { nights } = S.summariseSleep(acts, at("2026-12-02T12:00"));
+  assert.deepEqual([...nights.keys()], ["2026-12-01"]);
+  const n = nights.get("2026-12-01");
+  assert.equal(Math.round(n.asleepMinutes), 503);
+  assert.equal(n.wakeUps.length, 1);
+  assert.equal(dublin(n.wakeUps[0].at), "2026-12-02T03:30");
+  assert.equal(n.wakeUps[0].minutes, 7);
+  assert.equal(n.wakeUps[0].toilet, true);
+  assert.equal(dublin(n.up), "2026-12-02T07:30");
+  assert.equal(S.wakeText(n.wakeUps.length), "woke once");
+});
+ok("one-tap night wee: the night carries on and it counts once; the morning wee doesn't count", () => {
+  const acts = [over("s1", "2026-12-01T22:30", "2026-12-02T07:00"), wee("t1", "2026-12-02T02:10"), wee("t2", "2026-12-02T02:14"), wee("t3", "2026-12-02T06:52")];
+  const n = S.summariseSleep(acts, at("2026-12-02T12:00")).nights.get("2026-12-01");
+  assert.equal(n.asleepMinutes, 510);
+  assert.equal(n.wakeUps.length, 1);
+  assert.equal(n.wakeUps[0].minutes, null);
+});
+ok("a sleep starting before midday belongs to the evening before", () => {
+  assert.equal(S.nightOf(T.fromInputValue("2026-12-02T00:40")), "2026-12-01");
+  assert.equal(S.nightOf(T.fromInputValue("2026-12-02T11:59")), "2026-12-01");
+  assert.equal(S.nightOf(T.fromInputValue("2026-12-02T22:00")), "2026-12-02");
+});
+ok("an early-evening 'overnight' sleep, then an hour or more awake, counts as a nap", () => {
+  const { nights, naps } = S.summariseSleep([over("e", "2026-12-01T19:30", "2026-12-01T21:00"), over("s", "2026-12-01T23:00", "2026-12-02T07:00")], at("2026-12-02T12:00"));
+  const n = nights.get("2026-12-01");
+  assert.equal(dublin(n.bedtime), "2026-12-01T23:00");
+  assert.equal(n.wakeUps.length, 0);
+  assert.equal(naps.get("2026-12-01").minutes, 90);
+});
+ok("a long wake after midnight stays part of the night", () => {
+  const n = S.summariseSleep([over("a", "2026-12-01T23:00", "2026-12-02T01:00"), over("b", "2026-12-02T03:00", "2026-12-02T07:00")], at("2026-12-02T12:00")).nights.get("2026-12-01");
+  assert.equal(n.wakeUps[0].minutes, 120);
+  assert.equal(n.asleepMinutes, 360);
+});
+ok("a night still going counts up to now and is flagged", () => {
+  const n = S.summariseSleep([over("a", "2026-12-01T23:00")], at("2026-12-02T02:00")).nights.get("2026-12-01");
+  assert.equal(n.ongoing, true);
+  assert.equal(n.up, null);
+  assert.equal(n.asleepMinutes, 180);
+});
+ok("the October clock change: 23:00 to 07:00 is 9 hours", () => {
+  const n = S.summariseSleep([over("a", "2026-10-24T23:00", "2026-10-25T07:00")], at("2026-10-25T12:00")).nights.get("2026-10-24");
+  assert.equal(n.asleepMinutes, 540);
+});
+ok("naps count in full on the day they start", () => {
+  const { naps } = S.summariseSleep([nap("n1", "2026-12-02T10:50", "2026-12-02T12:51"), nap("n2", "2026-12-02T15:00", "2026-12-02T16:00")], at("2026-12-02T20:00"));
+  assert.equal(Math.round(naps.get("2026-12-02").minutes), 181);
+  assert.equal(naps.get("2026-12-02").count, 2);
+});
+ok("default kind: overnight from 19:00, nap in the day, and back down after a 5am wee carries the night on", () => {
+  assert.equal(S.defaultSleepKind([], at("2026-12-02T22:00")), "overnight");
+  assert.equal(S.defaultSleepKind([], at("2026-12-02T14:00")), "nap");
+  const woke = [over("a", "2026-12-01T23:00", "2026-12-02T05:20")];
+  assert.equal(S.defaultSleepKind(woke, at("2026-12-02T05:35")), "overnight");
+  assert.equal(S.defaultSleepKind(woke, at("2026-12-02T09:30")), "nap");
+});
+ok("daily stats: the night sits on the evening it started, never split at midnight", () => {
+  const acts = [over("s1", "2026-12-01T23:00", "2026-12-02T03:30"), over("s2", "2026-12-02T03:37", "2026-12-02T07:30"), nap("n", "2026-12-02T10:50", "2026-12-02T12:51")];
+  const [tue, wed] = ST.dailyStats("2026-12-01", "2026-12-02", acts, [], at("2026-12-02T20:00"));
+  assert.equal(tue.nightMinutes, 503);
+  assert.equal(tue.nightWakeUps, 1);
+  assert.equal(tue.napMinutes, 0);
+  assert.equal(wed.night, null);
+  assert.equal(wed.napMinutes, 121);
+  const sum = ST.summarise([tue, wed]);
+  assert.equal(sum.nights, 1);
+  assert.equal(Math.round(sum.avgNightMinutes), 503);
+  assert.equal(sum.avgWakeUps, 1);
+  assert.equal(sum.napDays, 1);
+});
+
+console.log("Toilet");
+// Day gaps 40, 45, 50, 55, 60, 65 (median 52.5 → 55); 13:18 is the same trip as 13:15.
+const dayTrips = ["08:00", "08:40", "09:25", "10:15", "11:10", "12:10", "13:15", "13:18"].map((t, i) => wee(`d${i}`, `2026-12-02T${t}`));
+// Night wees 2–2.5h apart while he was down for the night: left out, or the median would be 65.
+const nightTrips = [over("night", "2026-12-01T21:00", "2026-12-02T07:30"), ...["00:00", "02:00", "04:10", "06:40"].map((t, i) => wee(`n${i}`, `2026-12-02T${t}`))];
+ok("usual gap: median daytime gap; same-trip and overnight gaps left out", () => {
+  assert.equal(ST.usualToiletGap([...dayTrips, ...nightTrips], at("2026-12-02T14:00")), 55);
+});
+ok("due out once past his usual gap, never while asleep, nothing until there's a pattern", () => {
+  const all = [...dayTrips, ...nightTrips];
+  assert.equal(ST.toiletHint(all, at("2026-12-02T14:15")).due, true); // 57 min since 13:18
+  assert.equal(ST.toiletHint(all, at("2026-12-02T13:50")).due, false);
+  assert.equal(ST.toiletHint([...all, nap("z", "2026-12-02T13:40")], at("2026-12-02T14:15")).due, false);
+  assert.equal(ST.toiletHint(dayTrips.slice(0, 4), at("2026-12-02T14:15")), null);
+});
+
+console.log("Socialisation");
+ok("window: days to 16 weeks, what's left to introduce, gone after 16 weeks or with nothing left", () => {
+  const item = (name, status, sort_order) => ({ id: name, household_id: "h", pet_id: "p", name, description: null, status, last_exposed_on: null, notes: null, sort_order, is_default: true,
+    created_at: "2026-11-30T00:00:00Z", created_by: null, updated_at: "2026-11-30T00:00:00Z", updated_by: null });
+  const items = [item("Hoover", "introduced", 1), item("Car", "not_introduced", 3), item("Vet", "not_introduced", 2), item("Kids", "needs_practice", 4)];
+  const w = ST.socialWindow("2026-09-15", items, "2026-12-02");
+  assert.equal(w.ageDays, 78);
+  assert.equal(w.phase, "open");
+  assert.equal(w.shutsOn, "2027-01-05");
+  assert.equal(w.daysLeft, 34);
+  assert.deepEqual(w.toIntroduce.map((i) => i.name), ["Vet", "Car"]);
+  assert.equal(w.needsPractice.length, 1);
+  assert.equal(ST.socialWindow("2026-09-15", items, "2026-12-10").phase, "closing");
+  assert.equal(ST.socialWindow("2026-09-15", items, "2027-01-06"), null);
+  assert.equal(ST.socialWindow(null, items, "2026-12-02"), null);
+  assert.equal(ST.socialWindow("2026-09-15", [item("Hoover", "comfortable", 1)], "2026-12-02"), null);
+});
+
 console.log("Export");
 const now = new Date(T.fromInputValue("2026-12-02T20:00"));
 const audit = (by = "m1") => ({ created_at: "2026-11-30T00:00:00Z", created_by: by, updated_at: "2026-11-30T00:00:00Z", updated_by: by });
@@ -121,15 +242,31 @@ ok("ages are counted from the date of birth", () => {
   assert.equal(b.json.weights[2].age_days, 76);
   assert.equal(b.json.weights[2].weight_kg, 2.15);
 });
-ok("daily summary runs from the first log to today; overnight sleep split at midnight", () => {
+ok("daily summary runs from the first log to today; each night sits on the evening it started", () => {
   const d = b.json.daily_summary;
   assert.deepEqual(d.map((x) => x.date), ["2026-11-30", "2026-12-01", "2026-12-02"]);
-  assert.equal(d[0].sleep_hours, 2);
-  assert.equal(d[1].sleep_hours, 6);
+  assert.equal(d[0].night_sleep_hours, 8);
+  assert.equal(d[0].bedtime, "22:00");
+  assert.equal(d[0].up_next_morning, "06:00");
+  assert.equal(d[0].night_wake_ups, 0);
+  assert.equal(d[1].night_sleep_hours, null);
   assert.equal(d[0].toilet_success_rate, 50);
   assert.equal(d[0].accidents, 1);
   assert.equal(d[1].training_minutes, 5);
-  assert.equal(d[2].sleep_hours, 1); // ongoing nap counted up to "now"
+  assert.equal(d[2].nap_hours, 1); // ongoing nap counted up to "now"
+  assert.equal(d[2].naps_logged, 1);
+  assert.equal(b.json.export.format_version, 2);
+});
+ok("nights table: one row per night", () => {
+  assert.equal(b.json.nights.length, 1);
+  const n = b.json.nights[0];
+  assert.equal(n.night_of, "2026-11-30");
+  assert.equal(n.bedtime, "2026-11-30 22:00");
+  assert.equal(n.up, "2026-12-01 06:00");
+  assert.equal(n.asleep_hours, 8);
+  assert.equal(n.wake_ups, 0);
+  assert.equal(n.in_progress, false);
+  assert.equal(n.age_weeks, 10.9);
 });
 ok("weekly summary groups by age in weeks and averages over logged days", () => {
   const w = b.json.weekly_summary;
@@ -141,6 +278,8 @@ ok("weekly summary groups by age in weeks and averages over logged days", () => 
   assert.equal(w[1].to, "2026-11-30");
   assert.equal(w[1].weight_kg, 2.15);
   assert.equal(w[1].days_logged, 1);
+  assert.equal(w[1].nights_logged, 1);
+  assert.equal(w[1].avg_night_sleep_hours, 8);
   assert.equal(w[2].days_logged, 2);
 });
 ok("entries carry who logged them and readable fields", () => {
@@ -167,7 +306,7 @@ ok("files: one JSON, one CSV per non-empty table", () => {
   assert.equal(j.length, 1);
   assert.equal(j[0].name, "ralph-data-2026-12-02.json");
   const c = E.exportFiles(b, "csv");
-  assert.deepEqual(c.map((f) => f.name.replace("-2026-12-02.csv", "")), ["ralph-weekly", "ralph-daily", "ralph-weights", "ralph-activities", "ralph-training", "ralph-skills", "ralph-socialisation", "ralph-milestones", "ralph-reminders"]);
+  assert.deepEqual(c.map((f) => f.name.replace("-2026-12-02.csv", "")), ["ralph-weekly", "ralph-daily", "ralph-nights", "ralph-weights", "ralph-activities", "ralph-training", "ralph-skills", "ralph-socialisation", "ralph-milestones", "ralph-reminders"]);
   assert.equal(b.summary.ageRange, "10–11 weeks old");
 });
 ok("an empty household exports cleanly", () => {

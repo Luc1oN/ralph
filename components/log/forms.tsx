@@ -19,11 +19,11 @@ import {
   TOILET_TYPES,
   WHINING,
   mealTypeForNow,
-  sleepKindForNow,
 } from "@/lib/domain";
 import { useActiveSkills, usePet } from "@/lib/hooks";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
-import { deleteRow, insertRow, updateRow, type SaveResult } from "@/lib/store";
+import { defaultSleepKind } from "@/lib/sleep";
+import { deleteRow, insertRow, updateRow, useRows, type SaveResult } from "@/lib/store";
 import { fmtDuration, fmtTime, minutesBetween, todayKey } from "@/lib/time";
 import type {
   Activity,
@@ -277,10 +277,11 @@ export function SleepForm({
   ongoing,
 }: FormProps<Activity> & { ongoing?: Activity }) {
   const pet = usePet();
+  const activities = useRows("activities");
   const prev = edit ? (edit.details as SleepDetails) : undefined;
   const prefs = loadPrefs<SleepDetails>("sleep");
   const [mode, setMode] = useState<"now" | "past">(edit ? "past" : "now");
-  const [kind, setKind] = useState<SleepKind>(prev?.kind ?? sleepKindForNow());
+  const [kind, setKind] = useState<SleepKind>(() => prev?.kind ?? defaultSleepKind(activities));
   const [location, setLocation] = useState<SleepLocation | undefined>(prev ? prev.location : prefs.location ?? "crate");
   const [crated, setCrated] = useState<boolean>(prev?.crated ?? prefs.crated ?? true);
   const [settled, setSettled] = useState<"yes" | "no" | undefined>(

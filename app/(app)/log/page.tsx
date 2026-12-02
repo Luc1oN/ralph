@@ -11,7 +11,8 @@ import { useLogSheet, type LogRequest } from "@/components/log/log-sheet";
 import { SettingsButton } from "@/components/shell/app-shell";
 import { KIND_META, type LogKind } from "@/lib/domain";
 import { useMembers, useNow } from "@/lib/hooks";
-import { ensureActivitiesFrom } from "@/lib/store";
+import { summariseSleep, wakeText } from "@/lib/sleep";
+import { ensureActivitiesFrom, useRows } from "@/lib/store";
 import { addDaysKey, dayEnd, dayStart, fmtDayLong, fmtDuration, relativeDayLabel, todayKey } from "@/lib/time";
 import { plural } from "@/lib/utils";
 
@@ -40,6 +41,7 @@ export default function LogPage() {
   const [adding, setAdding] = useState(false);
   const dateRef = useRef<HTMLInputElement>(null);
   const members = useMembers();
+  const activities = useRows("activities");
   const { open } = useLogSheet();
 
   useEffect(() => {
@@ -62,20 +64,29 @@ export default function LogPage() {
   );
   const { entries } = useFeed(filter);
 
+  // Sleep in the summary follows the night rule (lib/sleep.ts): this evening's night, whenever he
+  // woke, plus naps that started today. The entries below stay in time order.
+  const sleepToday = useMemo(() => {
+    if ((kind !== "all" && kind !== "sleep") || member !== "all") return null;
+    const s = summariseSleep(activities, now);
+    return { night: s.nights.get(day), nap: s.naps.get(day) };
+  }, [activities, now, day, kind, member]);
+
   const summary = useMemo(() => {
     const count = (k: LogKind) => entries.filter((e) => e.kind === k).length;
     const accidents = entries.filter((e) => e.flag === "accident").length;
-    const sleepMins = entries
-      .filter((e) => e.kind === "sleep")
-      .reduce((n, e) => n + (new Date(e.endAt ?? now).getTime() - new Date(e.at).getTime()) / 60_000, 0);
+    const night = sleepToday?.night;
+    const nap = sleepToday?.nap;
     const parts = [
       count("meal") && plural(count("meal"), "meal"),
       count("toilet") && `${count("toilet")} toilet${accidents ? ` (${plural(accidents, "accident")})` : ""}`,
-      sleepMins >= 1 && `${fmtDuration(sleepMins)} sleep`,
+      night && `night ${fmtDuration(night.asleepMinutes)}${night.ongoing ? " so far" : ""}, ${wakeText(night.wakeUps.length)}`,
+      nap && nap.minutes >= 1 && `${fmtDuration(nap.minutes)} of naps`,
       count("training") && plural(count("training"), "training session"),
     ].filter(Boolean);
-    return parts.join(" · ");
-  }, [entries, now]);
+    const text = parts.join(" · ");
+    return text && text[0].toUpperCase() + text.slice(1);
+  }, [entries, sleepToday]);
 
   const memberOptions = useMemo(
     () => [

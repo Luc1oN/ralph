@@ -1,9 +1,11 @@
-import { addDaysKey, dayEnd, dayKey, dayStart, todayKey } from "./time";
+import { summariseSleep, type Night } from "./sleep";
+import { addDaysKey, dayEnd, dayKey, dayStart, diffDaysKey, todayKey } from "./time";
 import type {
   Activity,
   MealDetails,
   PlayDetails,
   SleepDetails,
+  Socialisation,
   ToiletDetails,
   TrainingSession,
 } from "./types";
@@ -20,9 +22,13 @@ export type DayStats = {
   successes: number;
   accidents: number;
   indoorAccidents: number;
-  napMinutes: number;
+  /** The night that started this evening (see lib/sleep.ts), if any sleep was logged for it. */
+  night: Night | null;
   nightMinutes: number;
-  sleepMinutes: number;
+  nightWakeUps: number;
+  /** Naps that started this day. */
+  napMinutes: number;
+  naps: number;
   playMinutes: number;
   trainingSessions: number;
   trainingMinutes: number;
@@ -39,20 +45,18 @@ function emptyDay(day: string): DayStats {
     successes: 0,
     accidents: 0,
     indoorAccidents: 0,
-    napMinutes: 0,
+    night: null,
     nightMinutes: 0,
-    sleepMinutes: 0,
+    nightWakeUps: 0,
+    napMinutes: 0,
+    naps: 0,
     playMinutes: 0,
     trainingSessions: 0,
     trainingMinutes: 0,
   };
 }
 
-function overlapMinutes(aStart: number, aEnd: number, bStart: number, bEnd: number) {
-  return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart)) / 60_000;
-}
-
-/** Per-day stats for consecutive days [fromDay … toDay]. Sleep is split across midnight. */
+/** Per-day stats for consecutive days [fromDay … toDay]. Sleep is counted by night (lib/sleep.ts). */
 export function dailyStats(
   fromDay: string,
   toDay: string,
@@ -65,27 +69,21 @@ export function dailyStats(
   const index = new Map(days.map((d, i) => [d.day, i]));
   const rangeStart = dayStart(fromDay).getTime();
   const rangeEnd = dayEnd(toDay).getTime();
-  const nowMs = now.getTime();
+
+  const sleep = summariseSleep(activities, now);
+  for (const d of days) {
+    const night = sleep.nights.get(d.day) ?? null;
+    const nap = sleep.naps.get(d.day);
+    d.night = night;
+    d.nightMinutes = night ? Math.round(night.asleepMinutes) : 0;
+    d.nightWakeUps = night ? night.wakeUps.length : 0;
+    d.napMinutes = nap ? Math.round(nap.minutes) : 0;
+    d.naps = nap?.count ?? 0;
+  }
 
   for (const a of activities) {
+    if (a.category === "sleep") continue;
     const t = new Date(a.occurred_at).getTime();
-    if (a.category === "sleep") {
-      const end = a.ended_at ? new Date(a.ended_at).getTime() : nowMs;
-      if (end <= rangeStart || t >= rangeEnd) continue;
-      const kind = (a.details as SleepDetails).kind;
-      // Walk the days this sleep touches.
-      for (let d = dayKey(Math.max(t, rangeStart)); d <= toDay; d = addDaysKey(d, 1)) {
-        const i = index.get(d);
-        const ds = dayStart(d).getTime();
-        if (ds >= end) break;
-        if (i === undefined) continue;
-        const mins = overlapMinutes(t, end, ds, dayEnd(d).getTime());
-        if (kind === "overnight") days[i].nightMinutes += mins;
-        else days[i].napMinutes += mins;
-        days[i].sleepMinutes += mins;
-      }
-      continue;
-    }
     if (t < rangeStart || t >= rangeEnd) continue;
     const i = index.get(dayKey(a.occurred_at));
     if (i === undefined) continue;
@@ -118,11 +116,6 @@ export function dailyStats(
     days[i].trainingMinutes += s.duration_min ?? 0;
   }
 
-  for (const d of days) {
-    d.napMinutes = Math.round(d.napMinutes);
-    d.nightMinutes = Math.round(d.nightMinutes);
-    d.sleepMinutes = Math.round(d.sleepMinutes);
-  }
   return days;
 }
 
@@ -136,17 +129,23 @@ export type PeriodSummary = {
   successRate: number | null; // 0..1
   meals: number;
   mealsPerDay: number | null;
-  avgSleepMinutes: number | null; // over days that have any sleep logged
+  /** Finished nights in the period (one still in progress isn't averaged). */
+  nights: number;
+  avgNightMinutes: number | null;
+  avgWakeUps: number | null;
+  napMinutes: number;
+  napDays: number;
   trainingSessions: number;
   trainingMinutes: number;
   playMinutes: number;
 };
 
 export function summarise(days: DayStats[]): PeriodSummary {
-  const sum = (k: keyof DayStats) => days.reduce((n, d) => n + (d[k] as number), 0);
+  const sum = (k: { [K in keyof DayStats]: DayStats[K] extends number ? K : never }[keyof DayStats]) =>
+    days.reduce((n, d) => n + d[k], 0);
   const toiletTotal = sum("toiletTotal");
   const successes = sum("successes");
-  const sleepDays = days.filter((d) => d.sleepMinutes > 0);
+  const nights = days.flatMap((d) => (d.night && !d.night.ongoing ? [d.night] : []));
   const mealDays = days.filter((d) => d.meals > 0);
   return {
     days: days.length,
@@ -158,7 +157,11 @@ export function summarise(days: DayStats[]): PeriodSummary {
     successRate: toiletTotal ? successes / toiletTotal : null,
     meals: sum("meals"),
     mealsPerDay: mealDays.length ? sum("meals") / mealDays.length : null,
-    avgSleepMinutes: sleepDays.length ? sleepDays.reduce((n, d) => n + d.sleepMinutes, 0) / sleepDays.length : null,
+    nights: nights.length,
+    avgNightMinutes: nights.length ? nights.reduce((n, x) => n + x.asleepMinutes, 0) / nights.length : null,
+    avgWakeUps: nights.length ? nights.reduce((n, x) => n + x.wakeUps.length, 0) / nights.length : null,
+    napMinutes: sum("napMinutes"),
+    napDays: days.filter((d) => d.naps > 0).length,
     trainingSessions: sum("trainingSessions"),
     trainingMinutes: sum("trainingMinutes"),
     playMinutes: sum("playMinutes"),
@@ -232,4 +235,97 @@ export function openSleep(activities: Activity[]): Activity | undefined {
 export function pct(n: number | null | undefined): string {
   if (n == null) return "–";
   return `${Math.round(n * 100)}%`;
+}
+
+// ---------------------------------------------------------------------------
+// "Due out": his usual gap between toilet trips, from his own last week
+// ---------------------------------------------------------------------------
+
+const GAP_WINDOW_DAYS = 7;
+/** Shorter gaps are the same trip outside (a wee, then a poo). */
+const GAP_MIN = 10;
+/** Longer gaps are probably a trip nobody logged. */
+const GAP_MAX = 4 * 60;
+/** Gaps needed before we trust the pattern. */
+const GAP_SAMPLES = 6;
+
+/**
+ * His typical time between toilet trips while he's up and about: the median gap over the last
+ * week, ignoring gaps that span an overnight sleep. Null until there's enough to go on.
+ */
+export function usualToiletGap(activities: Activity[], now: Date = new Date()): number | null {
+  const nowMs = now.getTime();
+  const from = nowMs - GAP_WINDOW_DAYS * 86_400_000;
+  const trips = activities
+    .filter((a) => a.category === "toilet")
+    .map((a) => new Date(a.occurred_at).getTime())
+    .filter((t) => t >= from && t <= nowMs)
+    .sort((a, b) => a - b);
+  const nights = activities
+    .filter((a) => a.category === "sleep" && (a.details as SleepDetails).kind === "overnight")
+    .map((a) => [new Date(a.occurred_at).getTime(), a.ended_at ? new Date(a.ended_at).getTime() : nowMs] as const);
+  const gaps: number[] = [];
+  for (let i = 1; i < trips.length; i++) {
+    const g = (trips[i] - trips[i - 1]) / 60_000;
+    if (g < GAP_MIN || g > GAP_MAX) continue;
+    if (nights.some(([s, e]) => trips[i - 1] < e && trips[i] > s)) continue;
+    gaps.push(g);
+  }
+  if (gaps.length < GAP_SAMPLES) return null;
+  gaps.sort((a, b) => a - b);
+  const mid = Math.floor(gaps.length / 2);
+  const median = gaps.length % 2 ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) / 2;
+  return Math.max(15, Math.round(median / 5) * 5);
+}
+
+export type ToiletHint = { usualMinutes: number; sinceMinutes: number; due: boolean };
+
+/** Is he past his usual gap? Never "due" while he's asleep. */
+export function toiletHint(activities: Activity[], now: Date = new Date()): ToiletHint | null {
+  const usual = usualToiletGap(activities, now);
+  if (usual == null) return null;
+  const last = activities
+    .filter((a) => a.category === "toilet" && new Date(a.occurred_at).getTime() <= now.getTime())
+    .reduce<number | null>((m, a) => Math.max(m ?? 0, new Date(a.occurred_at).getTime()), null);
+  if (last == null) return null;
+  const since = (now.getTime() - last) / 60_000;
+  const asleep = activities.some((a) => a.category === "sleep" && !a.ended_at);
+  return { usualMinutes: usual, sinceMinutes: since, due: !asleep && since >= usual };
+}
+
+// ---------------------------------------------------------------------------
+// Socialisation window
+// ---------------------------------------------------------------------------
+
+/** Vets and trainers usually say the window starts closing at 12 weeks and is mostly shut by 16. */
+export const SOCIAL_WINDOW_CLOSING_DAYS = 12 * 7;
+export const SOCIAL_WINDOW_SHUT_DAYS = 16 * 7;
+
+export type SocialWindow = {
+  ageDays: number;
+  phase: "open" | "closing";
+  /** The day he turns 16 weeks. */
+  shutsOn: string;
+  daysLeft: number;
+  toIntroduce: Socialisation[];
+  needsPractice: Socialisation[];
+};
+
+/** The Home countdown. Null without a birthday, once he's past 16 weeks, or with nothing left to do. */
+export function socialWindow(dob: string | null | undefined, items: Socialisation[], today: string = todayKey()): SocialWindow | null {
+  if (!dob) return null;
+  const ageDays = diffDaysKey(today, dob);
+  if (ageDays < 0 || ageDays > SOCIAL_WINDOW_SHUT_DAYS) return null;
+  const sorted = [...items].sort((a, b) => a.sort_order - b.sort_order);
+  const toIntroduce = sorted.filter((i) => i.status === "not_introduced");
+  const needsPractice = sorted.filter((i) => i.status === "needs_practice");
+  if (!toIntroduce.length && !needsPractice.length) return null;
+  return {
+    ageDays,
+    phase: ageDays < SOCIAL_WINDOW_CLOSING_DAYS ? "open" : "closing",
+    shutsOn: addDaysKey(dob, SOCIAL_WINDOW_SHUT_DAYS),
+    daysLeft: SOCIAL_WINDOW_SHUT_DAYS - ageDays,
+    toIntroduce,
+    needsPractice,
+  };
 }

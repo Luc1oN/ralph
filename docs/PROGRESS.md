@@ -52,6 +52,51 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 
 ## Log
 
+### 2026-12-02 — Sleep counted by night, Night wee, "due out", socialisation countdown (Shane's requests)
+
+- **Why:** sleep totals were misleading. Home and Insights split sleep at midnight, while the Daily Log
+  put each sleep under the day it started, so Shane's real Tuesday night (bed 23:00, up for a wee 03:30,
+  back down 03:37, up 07:30 = 8h 23m, woke once) showed as 1h on Insights and 4h 30m on the Daily Log.
+- **Nights** (`lib/sleep.ts`, used by Home, Daily Log, Insights and the export): a night runs from his
+  first overnight sleep to his last and belongs to the evening it started; overnight sleeps starting
+  before midday join the previous evening. Wake-ups = gaps between the night's sleeps + toilet trips
+  logged while he was asleep (trips within 15 min count once; the morning wee logged just before "Wake
+  up" doesn't count). An early-evening "overnight" sleep followed by 60+ min awake counts as a nap. Naps
+  count in full on the day they start. Nothing is stored differently; existing entries regroup by
+  themselves.
+- New sleeps default to overnight when going back down within 90 min of an overnight sleep ending
+  (before midday), so a 5:30am re-settle carries the night on.
+- **Home:** "Last night 8h 23m · woke once" replaces today's split sleep total ("So far tonight" while
+  he's still down). **Night wee** button appears on the quick log during an overnight sleep: one tap
+  logs a wee outside (Undo / Details as usual) and the night keeps going.
+- **Insights:** "Night sleep" chart (one bar per night, tooltip with bedtime → up and each wake-up),
+  table with asleep / woke / bed → up / naps, naps listed as a minimum underneath; headline tile is
+  "Night sleep" (finished nights only).
+- **Daily Log** summary: "night 8h 23m, woke once · 2h of naps" for that evening's night.
+- **Due out** (Home's Last toilet card): his usual gap = median of the last 7 days' gaps between trips,
+  ignoring gaps under 10 min (same trip), over 4 h (unlogged) or spanning an overnight sleep; needs 6
+  gaps. Card turns amber with "Due out · usually every 1h" once past it; never while he's asleep.
+- **Socialisation countdown** (Home, until 16 weeks): days left to 16 weeks, a 0–16 week bar with the
+  12–16 week closing stretch shaded, what's still to introduce and what needs practice; links to
+  Development → Socialisation (`/development/?tab=social`). Hidden with no birthday, after 16 weeks or
+  with nothing left to introduce or practise.
+- **Export** format 2: `daily_summary` has `night_sleep_hours`, `night_wake_ups`, `bedtime`,
+  `up_next_morning`, `naps_logged`, `nap_hours` (midnight-split `sleep_hours` / `night_hours` removed);
+  `weekly_summary` has nights logged, average night sleep and wake-ups, naps logged; new `nights` table
+  (JSON + CSV), one row per night with wake-up details. Caveats explain the rules.
+- Verified offline: `npm run test:logic` 30/30 under Dublin and New York timezones (includes the real
+  Tuesday night, one-tap wees, evening naps, the October clock change, due-out and the window maths);
+  `tsc` clean; `next build` exports all routes.
+- Verified in the app at phone size on a throwaway household (setup reopened for about a minute with
+  Shane's OK, then closed; household and its guest user deleted, "Ralph's Pack" untouched) seeded with
+  Shane's real Tuesday-night times: Home showed "Last night 8h 23m · woke once", the Last toilet card
+  turned amber "Due out · usually every 50m" (and went back to plain while he was asleep), the
+  socialisation card showed 34 days left / 6 to introduce and opened the Socialisation tab; Daily Log
+  Tuesday read "night 8h 23m, woke once"; Insights tooltip "23:00 → 07:30 · woke once · 03:30 for 7m
+  (toilet)"; Night wee logged a wee and the sleep stayed open, counted as a wake-up; export produced
+  the new nights CSV. Found and fixed: the night table overflowed a phone screen (now short day labels,
+  no wrapping). Not yet tried on an iPhone.
+
 ### 2026-12-02 — Reminder fix, Calendar, data export (Shane's requests)
 
 - **Fixed:** new reminders couldn't be saved. The Due picker reused the "When" field from logging, which
