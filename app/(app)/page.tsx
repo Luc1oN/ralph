@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { Bell, Camera, Check, ChevronRight, Droplets, Moon, Plus, Utensils } from "lucide-react";
-import { toast } from "sonner";
+import { Bell, Camera, ChevronRight, Droplets, Moon, Plus, Utensils } from "lucide-react";
 import { Card, SectionHeader } from "@/components/ui/card";
 import { EmptyState, IconChip, ProgressRing } from "@/components/ui/misc";
 import { StorageImage } from "@/components/storage-image";
@@ -13,14 +12,14 @@ import { QuickLog } from "@/components/log/quick-log";
 import { SettingsButton } from "@/components/shell/app-shell";
 import { Monogram } from "@/components/shell/brand";
 import { InstallCard } from "@/components/install-card";
+import { ReminderRow } from "@/components/reminders";
 import { TONES, describeActivity, feedFromActivity, type LogKind } from "@/lib/domain";
 import { useMembers, useNow, usePet } from "@/lib/hooks";
 import { useCtx } from "@/lib/session";
 import { accidentFreeStreak, dailyStats, lastOfCategory, openSleep } from "@/lib/stats";
-import { updateRow, useRows } from "@/lib/store";
-import { ago, ageText, fmtDayLong, fmtDuration, greeting, homeForText, minutesBetween, todayKey, until } from "@/lib/time";
+import { useRows } from "@/lib/store";
+import { ago, ageText, fmtDayLong, fmtDuration, greeting, homeForText, minutesBetween, todayKey } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import type { Reminder } from "@/lib/types";
 
 export default function HomePage() {
   const ctx = useCtx();
@@ -162,9 +161,14 @@ export default function HomePage() {
         <SectionHeader
           title="Reminders"
           action={
-            <button type="button" onClick={() => open({ kind: "reminder" })} className="inline-flex items-center gap-1 text-sm font-medium text-primary">
-              <Plus className="size-4" /> Add
-            </button>
+            <div className="flex items-center gap-4">
+              <Link href="/calendar/" className="inline-flex items-center text-sm font-medium text-primary">
+                Calendar <ChevronRight className="size-4" />
+              </Link>
+              <button type="button" onClick={() => open({ kind: "reminder" })} className="inline-flex items-center gap-1 text-sm font-medium text-primary">
+                <Plus className="size-4" /> Add
+              </button>
+            </div>
           }
         />
         <Card className="p-2">
@@ -267,48 +271,6 @@ function MiniStat({ label, value, warn }: { label: string; value: string; warn?:
     <div className="px-2">
       <p className={cn("font-display text-lg font-semibold tabular", warn && "text-clay")}>{value}</p>
       <p className="text-[11px] text-muted-foreground">{label}</p>
-    </div>
-  );
-}
-
-function nextDue(r: Reminder, now: Date): string {
-  const d = new Date(r.due_at);
-  do {
-    if (r.repeat === "daily") d.setDate(d.getDate() + 1);
-    else if (r.repeat === "weekly") d.setDate(d.getDate() + 7);
-    else d.setMonth(d.getMonth() + 1);
-  } while (d <= now);
-  return d.toISOString();
-}
-
-function ReminderRow({ reminder: r, now, onOpen }: { reminder: Reminder; now: Date; onOpen: () => void }) {
-  const ctx = useCtx();
-  const overdue = new Date(r.due_at) < now;
-  async function complete() {
-    const res =
-      r.repeat === "none"
-        ? await updateRow("reminders", r.id, { completed_at: new Date().toISOString(), completed_by: ctx.member.id })
-        : await updateRow("reminders", r.id, { due_at: nextDue(r, now) });
-    if (!res.ok) toast.error(res.error);
-    else toast.success(r.repeat === "none" ? `Done: ${r.title}` : `Done — next one ${until(nextDue(r, now), now)}`);
-  }
-  return (
-    <div className="flex items-center gap-3 rounded-2xl px-2 py-2">
-      <button
-        type="button"
-        aria-label={`Mark ${r.title} done`}
-        onClick={() => void complete()}
-        className="press grid size-9 shrink-0 place-items-center rounded-full border-2 border-border text-transparent hover:border-sage hover:text-sage"
-      >
-        <Check className="size-4" />
-      </button>
-      <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-        <p className="truncate text-[15px] font-medium">{r.title}</p>
-        <p className={cn("text-[13px]", overdue ? "text-clay" : "text-muted-foreground")}>
-          {until(r.due_at, now)}
-          {r.repeat !== "none" ? ` · repeats ${r.repeat}` : ""}
-        </p>
-      </button>
     </div>
   );
 }

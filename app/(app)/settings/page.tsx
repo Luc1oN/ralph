@@ -15,6 +15,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ExportCard } from "@/components/export-card";
 import { Button } from "@/components/ui/button";
 import { Card, PageTitle, SectionHeader } from "@/components/ui/card";
 import { ChoiceChips } from "@/components/ui/chips";
@@ -226,6 +227,12 @@ export default function SettingsPage() {
             </span>
           </button>
         </Card>
+      </section>
+
+      {/* Export */}
+      <section>
+        <SectionHeader title="Your data" />
+        <ExportCard />
       </section>
 
       {/* Install + sync */}

@@ -156,7 +156,7 @@ let started = false;
 const INITIAL_DAYS = 62;
 const PAGE = 1000;
 
-async function fetchAll<K extends TableName>(
+export async function fetchAll<K extends TableName>(
   name: K,
   build: (q: ReturnType<ReturnType<typeof sb>["from"]>) => unknown,
 ): Promise<Row<K>[]> {
@@ -199,12 +199,8 @@ async function loadEverything() {
       fetchAll("socialisation_experiences", (q) => q.select("*").eq("household_id", hid).order("sort_order")),
       fetchAll("weight_records", (q) => q.select("*").eq("household_id", hid).order("measured_on")),
       fetchAll("memories", (q) => q.select("*").eq("household_id", hid).order("taken_on", { ascending: false })),
-      fetchAll("reminders", (q) =>
-        q
-          .select("*")
-          .eq("household_id", hid)
-          .or(`completed_at.is.null,completed_at.gte.${dayStart(addDaysKey(todayKey(), -14)).toISOString()}`),
-      ),
+      // Every reminder, done ones included: the Calendar shows past appointments too.
+      fetchAll("reminders", (q) => q.select("*").eq("household_id", hid).order("due_at")),
     ]);
 
   // Keep any optimistic rows that are still waiting in the outbox.

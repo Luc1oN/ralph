@@ -652,10 +652,10 @@ const REPEATS: { value: ReminderRepeat; label: string }[] = [
   { value: "monthly", label: "Monthly" },
 ];
 
-export function ReminderForm({ edit, onDone }: FormProps<Reminder>) {
+export function ReminderForm({ edit, onDone, due: initialDue }: FormProps<Reminder> & { due?: string }) {
   const pet = usePet();
   const [title, setTitle] = useState(edit?.title ?? "");
-  const [due, setDue] = useState(edit?.due_at ?? new Date(Date.now() + 24 * 60 * 60_000).toISOString());
+  const [due, setDue] = useState(edit?.due_at ?? initialDue ?? new Date(Date.now() + 24 * 60 * 60_000).toISOString());
   const [repeat, setRepeat] = useState<ReminderRepeat>(edit?.repeat ?? "none");
   const [notes, setNotes] = useState(edit?.notes ?? "");
   const { saving, error, setError, run } = useSaver(onDone);
@@ -693,7 +693,7 @@ export function ReminderForm({ edit, onDone }: FormProps<Reminder>) {
       <Field label="Reminder">
         <Input autoFocus={!edit} value={title} maxLength={80} placeholder="e.g. Worming tablet, Vet check-up" onChange={(e) => setTitle(e.target.value)} />
       </Field>
-      <WhenField label="Due" value={due} onChange={setDue} quick={false} />
+      <WhenField label="Due" value={due} onChange={setDue} quick={false} future />
       <Field label="Repeats">
         <ChoiceChips columns={4} size="sm" options={REPEATS} value={repeat} onChange={(v) => v && setRepeat(v)} />
       </Field>

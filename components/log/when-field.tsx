@@ -19,11 +19,14 @@ export function WhenField({
   onChange,
   label = "When",
   quick = true,
+  future = false,
 }: {
   value: string;
   onChange: (iso: string) => void;
   label?: string;
   quick?: boolean;
+  /** Allow any future time (reminders). Logged entries can't be more than an hour ahead. */
+  future?: boolean;
 }) {
   const [custom, setCustom] = useState(!quick);
   const [baseNow] = useState(() => Date.now());
@@ -78,7 +81,7 @@ export function WhenField({
           type="datetime-local"
           className="mt-2 h-12 w-full rounded-2xl border border-input bg-card px-4 text-[16px] tabular focus:border-primary focus:outline-none"
           value={toInputValue(value)}
-          max={toInputValue(new Date(Date.now() + 60 * 60_000))}
+          max={future ? undefined : toInputValue(new Date(Date.now() + 60 * 60_000))}
           onChange={(e) => e.target.value && onChange(fromInputValue(e.target.value))}
         />
       )}

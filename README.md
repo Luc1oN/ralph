@@ -95,6 +95,7 @@ deploy to GitHub Pages. In the repository settings, **Pages → Source must be "
 | Test | How |
 |---|---|
 | Type safety + build | `npm run typecheck && npm run build` |
+| Reminder repeats, Calendar month view, data export (16 checks, offline) | `npm run test:logic` |
 | Database security (51 checks: RLS isolation between households, attribution can't be spoofed, invitation expiry / reuse / revocation, device links and revocation, hidden columns, storage paths, signed-out access) | Run `supabase/tests/ralph_security_test.sql` as one statement. It rolls everything back; success is the error `RALPH_TESTS_PASSED (51 checks)`. |
 | Realtime across devices | Temporarily allow a test household (`update ralph_private.settings set allow_new_households = true;`), run `npm run test:realtime`, then clean up: `delete from public.households where name = 'RALPH realtime test';` and set `allow_new_households` back to `false`. |
 | Two independent browsers | Run `npm run dev` and open `http://localhost:3000/ralph/` **and** `http://127.0.0.1:3000/ralph/` — different origins, so they are two separate devices. Set up in one, invite the other, and log in either. |
@@ -102,9 +103,9 @@ deploy to GitHub Pages. In the repository settings, **Pages → Source must be "
 ## Project structure
 
 ```
-app/              routes: (app)/ home, log, development, insights, memories, settings · join/
+app/              routes: (app)/ home, log, calendar, development, insights, memories, settings · join/
 components/       ui/ design system · log/ forms, entry rows, sheets · shell/ navigation, onboarding
-lib/              supabase client, live store + outbox, session, time (Europe/Dublin), stats, media
+lib/              supabase client, live store + outbox, session, time (Europe/Dublin), stats, reminders, export, media
 supabase/         migrations/ and tests/
 scripts/          realtime test, static server, icon generator
 public/           manifest, service worker, offline page, icons

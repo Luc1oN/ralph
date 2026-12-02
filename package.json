@@ -9,6 +9,7 @@
     "serve": "node scripts/serve-out.mjs",
     "typecheck": "tsc --noEmit",
     "test:realtime": "node scripts/realtime-test.mjs",
+    "test:logic": "node scripts/logic-test.mjs",
     "icons": "python3 scripts/make_icons.py"
   },
   "dependencies": {

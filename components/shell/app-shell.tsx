@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { ChartColumn, CloudOff, House, Images, NotebookPen, RefreshCw, Settings, Sprout, WifiOff } from "lucide-react";
+import { CalendarDays, ChartColumn, CloudOff, House, Images, NotebookPen, RefreshCw, Settings, Sprout, WifiOff } from "lucide-react";
 import { MemberAvatar, Skeleton } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { StorageImage } from "@/components/storage-image";
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 export const NAV = [
   { href: "/", label: "Home", short: "Home", icon: House },
   { href: "/log/", label: "Daily Log", short: "Log", icon: NotebookPen },
+  { href: "/calendar/", label: "Calendar", short: "Calendar", icon: CalendarDays },
   { href: "/development/", label: "Development", short: "Develop", icon: Sprout },
   { href: "/insights/", label: "Insights", short: "Insights", icon: ChartColumn },
   { href: "/memories/", label: "Memories", short: "Memories", icon: Images },
@@ -132,7 +133,7 @@ function BottomNav() {
   const active = useActive();
   return (
     <nav className="glass fixed inset-x-0 bottom-0 z-30 border-t border-border/60 pb-safe md:hidden">
-      <div className="mx-auto grid h-[var(--nav-height)] max-w-lg grid-cols-5 px-2">
+      <div className="mx-auto grid h-[var(--nav-height)] max-w-lg grid-cols-6 px-1">
         {NAV.map(({ href, short, icon: Icon }) => {
           const on = active(href);
           return (
@@ -144,7 +145,7 @@ function BottomNav() {
             >
               <span
                 className={cn(
-                  "grid h-8 w-14 place-items-center rounded-full transition-colors",
+                  "grid h-8 w-12 place-items-center rounded-full transition-colors",
                   on ? "bg-primary-soft text-primary" : "text-muted-foreground",
                 )}
               >

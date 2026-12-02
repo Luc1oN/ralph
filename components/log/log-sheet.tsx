@@ -46,7 +46,7 @@ export type LogRequest =
   | { kind: "training"; edit?: TrainingSession; skillId?: string }
   | { kind: "memory"; edit?: Memory; milestone?: boolean; title?: string }
   | { kind: "weight"; edit?: WeightRecord }
-  | { kind: "reminder"; edit?: Reminder }
+  | { kind: "reminder"; edit?: Reminder; due?: string }
   | { kind: "detail"; entry: FeedEntry };
 
 type Ctx = { open: (req: LogRequest) => void; close: () => void };
@@ -115,7 +115,7 @@ export function LogSheetProvider({ children }: { children: ReactNode }) {
           body = <WeightForm edit={req.edit} onDone={close} />;
           break;
         case "reminder":
-          body = <ReminderForm edit={req.edit} onDone={close} />;
+          body = <ReminderForm edit={req.edit} due={req.due} onDone={close} />;
           break;
       }
     }

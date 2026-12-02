@@ -40,7 +40,8 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 
 ### Known limitations / later
 
-- No push notifications (reminders are in-app only), by design for MVP.
+- No push notifications (reminders are in-app only), by design. Shane links reminders to his own calendar
+  with a separate skill that reads the `reminders` table; the app itself doesn't create calendar events.
 - Updates and deletes need a connection; only *new* entries are queued offline.
 - Photos are not queued offline (the form keeps them so nothing is lost; save again when online).
 - "Undo" after deleting re-creates the entry, so it is re-attributed to whoever pressed Undo.
@@ -50,6 +51,37 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
   `household_id` + `pet_id`.
 
 ## Log
+
+### 2026-12-02 — Reminder fix, Calendar, data export (Shane's requests)
+
+- **Fixed:** new reminders couldn't be saved. The Due picker reused the "When" field from logging, which
+  caps times at an hour from now (`max`), and the default due time is tomorrow, so iPhone refused every
+  new reminder ("Value must be less than or equal to …"). `WhenField` now takes `future` for reminders.
+- **Calendar** (`/calendar/`, new tab): month view (Monday first) with a dot per reminder (coming up /
+  done / overdue, with a legend), the selected day's reminders with "Add" prefilled to that day, then
+  "Still to do" and "Done" lists. Repeating reminders show their future repeats (dashed icon, can't be
+  ticked early). Done reminders stay on the day they were due, so it doubles as appointment history;
+  the store now loads every reminder, not just recent ones. Home's Reminders card links to it.
+- Repeats now keep Dublin wall-clock time across clock changes, and monthly repeats on the 31st use the
+  month's last day (previously browser-local `setMonth`, which could skip into the next month). Ticking a
+  done reminder's filled check puts it back on the list.
+- **Export** (Settings → Your data): "Prepare export" gathers every row from the server, then "Share for
+  analysis" (one JSON with field notes, weekly + daily summaries and every record) or "Share
+  spreadsheets" (one CSV per table). Every record carries `age_days` / `age_weeks` from Ralph's date of
+  birth so it can be compared with miniature poodle norms; no baselines are bundled. Photo paths aren't
+  exported; CSV cells that look like formulas are neutralised. iPhone gets the share sheet (it must come
+  straight after a tap, hence two taps); desktops download.
+- Calendar marks differ by shape as well as colour (ring = coming up, dot = done, dash = overdue): the
+  palette's brown/clay/sage are too close to tell apart by colour alone (dataviz validator ΔE 5.6).
+- Weekly export rows cover whole age-weeks, and weeks with only a weigh-in still appear (found in testing).
+- Verified: `tsc`, `next build` (calendar route exported), `npm run test:logic` 16/16 under Dublin and
+  New York timezones. In the app at phone size on a throwaway household (setup reopened for a few
+  minutes with Shane's OK, then closed; household and its guest user deleted afterwards): the exact
+  failing reminder (8 Dec 09:30) saved; month view, day agenda, repeats, Still to do / Done, ticking off,
+  November history and "Add" prefilled to the chosen day all worked; export gathered all 16 entries and
+  produced the JSON + 9 CSVs with correct ages, weekly weights and CSV quoting. Not yet tried on an
+  iPhone (share sheet).
+- Started then dropped at Shane's request: an "Add to calendar" (.ics / Google) option.
 
 ### 2026-11-30 — One-tap quick log (Shane's request)
 
