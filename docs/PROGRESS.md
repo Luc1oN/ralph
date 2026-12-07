@@ -53,6 +53,31 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 
 ## Log
 
+### 2026-12-07 — Original Home back, toilet "due out" phone alerts (Shane's requests)
+
+- **Home layout back to the original** (as before the "Quicker Home" change): the tall photo, then the
+  **Last meal / Last toilet** cards with their details (what he ate, wee/poo and where, "Next · Dinner
+  17:30", "Usually every 50m" / "Due out"), then Quick log with its heading. The Quick log buttons are
+  plain again (no status line under them). Kept from the last change: the dark-mode colours, the darker
+  grey caption text, and the Reminders "Calendar" link now opens the Daily Log (where the calendar lives).
+- **Toilet alerts** (`supabase/migrations/20261207000300_ralph_toilet_alerts.sql`). Home showed "Due out"
+  but nothing was ever sent to the phones; only meals and the weigh-in had alerts. Now:
+  - Settings → Routine → **Toilet breaks** shows his usual gap and has "Alert when he's due out" (off
+    until turned on, like the other alerts; per pet, goes to every phone with notifications on).
+  - `ralph_private.toilet_due_at()` works out his usual gap with the same rules as `usualToiletGap()`
+    (median gap over the past week, 10 min–4 h, not across an overnight sleep, rounded to 5 min, at
+    least 15, needs 6 gaps). `toilet_alert()` fires once per trip at last trip + usual gap, sent at most
+    30 minutes late; not while he's asleep, and not if he was asleep when it came due (whoever logs the
+    wake-up is with him). `routine_due()` adds it when `pets.toilet_alerts` is on.
+  - Message: "Ralph's due out · Last out at 21:44. He usually goes every 50m. Tap to log the trip." Tapping
+    opens RALPH with the Toilet form (`?log=toilet`).
+- **Checked:** the SQL was run on the logic test's toilet fixture (usual 55 min, due 14:13, one alert from
+  14:13 to 14:42, none with a nap over 14:13, none once asleep, none with too few trips), matching the
+  app. On Ralph's real data it gives a 50-minute gap and would have alerted 3 times on 7 Dec (10:26,
+  13:52, 19:32), staying quiet during naps. The every-minute job kept running without errors after the
+  migration. `tsc`, 48 logic checks and `next build` pass. Not checked on screen this time (Shane chose
+  to publish without the test-household check).
+
 ### 2026-12-07 — Quicker Home, night mode, five tabs, darker grey text
 
 - **Home is quicker to use:**

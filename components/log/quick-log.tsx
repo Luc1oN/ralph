@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { AlarmClock, Camera, GraduationCap, Moon, Sun } from "lucide-react";
+import { useRef, useState } from "react";
+import { Camera, GraduationCap, Moon, Sun } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet } from "@/components/ui/sheet";
 import { ToggleRow } from "@/components/ui/chips";
@@ -10,11 +10,9 @@ import { useLogSheet, type LogRequest } from "./log-sheet";
 import { KIND_META, MEAL_TYPES, labelOf, mealTypeForNow, type LogKind } from "@/lib/domain";
 import { usePet } from "@/lib/hooks";
 import { loadPrefs } from "@/lib/prefs";
-import { mealHint } from "@/lib/routine";
 import { defaultSleepKind } from "@/lib/sleep";
-import { lastOfCategory, toiletHint } from "@/lib/stats";
 import { deleteRow, getRow, insertRow, updateRow, useRows, type SaveResult } from "@/lib/store";
-import { ago, fmtDuration, fmtTime, minutesBetween } from "@/lib/time";
+import { fmtDuration, fmtTime, minutesBetween } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { Activity, MealDetails, SleepDetails, ToiletDetails, ToiletType } from "@/lib/types";
 
@@ -22,20 +20,6 @@ import type { Activity, MealDetails, SleepDetails, ToiletDetails, ToiletType } f
 // confirmation with Undo and Details; Details opens the full form for that entry. The in-depth
 // forms also live behind the Daily Log "+" button. While he's down for the night, "Night wee"
 // logs a wee without waking him up in the app: the night carries on and counts it as a wake-up.
-// Each button also says where things stand ("2h ago", "Dinner due", "Due out", "Asleep 1h"), so
-// Home needs no separate "Last meal" / "Last toilet" cards.
-
-type Status = { text: string; tone?: "due" | "sleep" | "warn" };
-
-const STATUS_TEXT: Record<NonNullable<Status["tone"]> | "plain", string> = {
-  due: "font-semibold text-foreground",
-  sleep: "text-sleep",
-  warn: "text-clay",
-  plain: "text-muted-foreground",
-};
-
-/** A status under a button older than this isn't worth showing ("Awake" after a nap long ago). */
-const STALE_MIN = 12 * 60;
 
 const clean = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "")) as T;
@@ -144,41 +128,16 @@ export function QuickLog({ sleeping, now }: { sleeping?: Activity; now: Date }) 
     confirm(res, `Sleep started · ${fmtTime(at)} — tap again when he wakes`, editActivity("sleep"), (id) => void deleteRow("activities", id));
   }
 
-  const meal = useMemo(() => mealHint(pet?.meal_times, activities, now), [pet?.meal_times, activities, now]);
-  const toilet = useMemo(() => toiletHint(activities, now), [activities, now]);
-  const lastMeal = lastOfCategory(activities, "meal");
-  const lastToilet = lastOfCategory(activities, "toilet");
-  const lastSleep = sleeping ? undefined : lastOfCategory(activities, "sleep");
-  const awakeMin = lastSleep?.ended_at ? minutesBetween(lastSleep.ended_at, now) : null;
-
-  const mealStatus: Status | undefined = meal?.due
-    ? { text: `${meal.name} due`, tone: "due" }
-    : lastMeal
-      ? { text: ago(lastMeal.occurred_at, now) }
-      : meal
-        ? { text: `${meal.name} ${meal.time}` }
-        : undefined;
-  const toiletStatus: Status | undefined = toilet?.due
-    ? { text: "Due out", tone: "due" }
-    : lastToilet
-      ? { text: ago(lastToilet.occurred_at, now), tone: (lastToilet.details as ToiletDetails).outcome === "accident" ? "warn" : undefined }
-      : undefined;
-  const sleepStatus: Status | undefined = sleeping
-    ? { text: `Asleep ${fmtDuration(minutesBetween(sleeping.occurred_at, now))}`, tone: "sleep" }
-    : awakeMin != null && awakeMin >= 0 && awakeMin < STALE_MIN
-      ? { text: `Awake ${fmtDuration(awakeMin)}` }
-      : undefined;
-
   const SleepIcon = sleeping ? Sun : Moon;
   const overnight = sleeping && (sleeping.details as SleepDetails).kind === "overnight";
-  const tall: { key: string; kind: LogKind; label: string; status?: Status; icon: typeof Moon; active?: boolean; onClick: () => void }[] = [
-    { key: "meal", kind: "meal", label: "Meal", status: mealStatus, icon: KIND_META.meal.icon, onClick: () => void once("meal", logMeal) },
-    { key: "toilet", kind: "toilet", label: "Toilet", status: toiletStatus, icon: KIND_META.toilet.icon, onClick: () => setToiletOpen(true) },
+  const tall: { key: string; kind: LogKind; label: string; caption?: string; icon: typeof Moon; active?: boolean; onClick: () => void }[] = [
+    { key: "meal", kind: "meal", label: "Meal", icon: KIND_META.meal.icon, onClick: () => void once("meal", logMeal) },
+    { key: "toilet", kind: "toilet", label: "Toilet", icon: KIND_META.toilet.icon, onClick: () => setToiletOpen(true) },
     {
       key: "sleep",
       kind: "sleep",
       label: sleeping ? "Wake up" : "Sleep",
-      status: sleepStatus,
+      caption: sleeping ? `Asleep ${fmtDuration(minutesBetween(sleeping.occurred_at, now))}` : undefined,
       icon: SleepIcon,
       active: Boolean(sleeping),
       onClick: () => void once("sleep", toggleSleep),
@@ -213,18 +172,14 @@ export function QuickLog({ sleeping, now }: { sleeping?: Activity; now: Date }) 
             onClick={q.onClick}
             disabled={busy === q.key}
             className={cn(
-              "press col-span-2 flex flex-col items-center gap-2.5 rounded-3xl px-2 pb-3.5 pt-4 shadow-card disabled:opacity-60 md:col-span-1",
-              q.status?.tone === "due" ? "bg-activity-soft ring-2 ring-activity/45" : "bg-card",
+              "press col-span-2 flex flex-col items-center gap-2.5 rounded-3xl bg-card px-2 pb-3.5 pt-4 shadow-card disabled:opacity-60 md:col-span-1",
               q.active && "ring-2 ring-sleep/40",
             )}
           >
             <IconChip kind={q.kind} icon={q.icon} size="lg" className={q.active ? "animate-pulse-soft" : undefined} />
             <span className="text-center leading-tight">
-              <span className="block text-[14px] font-semibold">{q.label}</span>
-              <span className={cn("mt-0.5 block min-h-4 text-[12px]", STATUS_TEXT[q.status?.tone ?? "plain"])}>
-                {q.status?.tone === "due" && <AlarmClock className="-mt-0.5 mr-0.5 inline size-3 text-activity" aria-hidden />}
-                {q.status?.text}
-              </span>
+              <span className="block text-[13px] font-semibold">{q.label}</span>
+              {q.caption && <span className="block text-[11px] text-sleep">{q.caption}</span>}
             </span>
           </button>
         ))}
@@ -237,8 +192,8 @@ export function QuickLog({ sleeping, now }: { sleeping?: Activity; now: Date }) 
           >
             <IconChip kind={q.kind} icon={q.icon} />
             <span className="min-w-0 leading-tight">
-              <span className="block text-[14px] font-semibold">{q.label}</span>
-              <span className="block text-[12px] text-muted-foreground">{q.caption}</span>
+              <span className="block text-[13px] font-semibold">{q.label}</span>
+              <span className="block text-[11px] text-muted-foreground">{q.caption}</span>
             </span>
           </button>
         ))}

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronRight, Scale, Utensils } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronRight, Droplets, Scale, Utensils } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,17 +9,24 @@ import { ChoiceChips, ToggleRow } from "@/components/ui/chips";
 import { Field, FormError, Input } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { hhmm, mealSlotName, mealTimesFor, sortedMealTimes, weighInLabel, WEEKDAYS } from "@/lib/routine";
-import { updateRow } from "@/lib/store";
+import { usualToiletGap } from "@/lib/stats";
+import { updateRow, useRows } from "@/lib/store";
+import { fmtDuration } from "@/lib/time";
 import type { Pet } from "@/lib/types";
 
 const ALERTS_HINT = "Alerts go to every phone in the household that has notifications turned on in Settings → Notifications.";
 
-/** Settings → Routine: meal times and the weekly weigh-in, with their phone alerts. */
+/** Settings → Routine: meal times, toilet breaks and the weekly weigh-in, with their phone alerts. */
 export function RoutineCard({ pet }: { pet: Pet }) {
-  const [sheet, setSheet] = useState<null | "meals" | "weigh">(null);
+  const [sheet, setSheet] = useState<null | "meals" | "toilet" | "weigh">(null);
+  const activities = useRows("activities");
+  const usualGap = useMemo(() => usualToiletGap(activities), [activities]);
   const times = sortedMealTimes(pet.meal_times);
   const weigh = weighInLabel(pet.weigh_in_day, pet.weigh_in_time);
   const mealAlerts = [pet.meal_alerts && "alerts on", pet.meal_missed_alerts && "missed‑meal nudge"].filter(Boolean).join(", ");
+  const toiletDetail = [usualGap ? `Usually every ${fmtDuration(usualGap)}` : null, pet.toilet_alerts ? "alert on" : null]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <>
@@ -31,6 +38,12 @@ export function RoutineCard({ pet }: { pet: Pet }) {
           onClick={() => setSheet("meals")}
         />
         <Row
+          icon={<Droplets className="size-4" />}
+          title="Toilet breaks"
+          detail={toiletDetail || "Get an alert when he's due out"}
+          onClick={() => setSheet("toilet")}
+        />
+        <Row
           icon={<Scale className="size-4" />}
           title="Weekly weigh-in"
           detail={weigh ? [weigh, pet.weigh_in_alerts && "alert on"].filter(Boolean).join(" · ") : "Pick a day to get a weigh-in reminder"}
@@ -39,6 +52,9 @@ export function RoutineCard({ pet }: { pet: Pet }) {
       </Card>
       <Sheet open={sheet === "meals"} onOpenChange={(o) => !o && setSheet(null)} title="Meal times">
         <MealsForm key={pet.updated_at} pet={pet} onDone={() => setSheet(null)} />
+      </Sheet>
+      <Sheet open={sheet === "toilet"} onOpenChange={(o) => !o && setSheet(null)} title="Toilet breaks">
+        <ToiletForm key={pet.updated_at} pet={pet} usualGap={usualGap} onDone={() => setSheet(null)} />
       </Sheet>
       <Sheet open={sheet === "weigh"} onOpenChange={(o) => !o && setSheet(null)} title="Weekly weigh-in">
         <WeighInForm key={pet.updated_at} pet={pet} onDone={() => setSheet(null)} />
@@ -127,6 +143,45 @@ function MealsForm({ pet, onDone }: { pet: Pet; onDone: () => void }) {
       <FormError>{error}</FormError>
       <Button size="lg" className="w-full" loading={busy} onClick={() => void save()}>
         Save meal times
+      </Button>
+    </div>
+  );
+}
+
+function ToiletForm({ pet, usualGap, onDone }: { pet: Pet; usualGap: number | null; onDone: () => void }) {
+  const [alerts, setAlerts] = useState(pet.toilet_alerts);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    const res = await updateRow("pets", pet.id, { toilet_alerts: alerts });
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    toast.success(alerts ? "Toilet alerts on" : "Toilet alerts off");
+    onDone();
+  }
+
+  return (
+    <div>
+      <p className="mb-4 text-[15px] leading-relaxed">
+        {usualGap
+          ? `Over the past week he's needed to go about every ${fmtDuration(usualGap)} while he's up and about. This updates as you log trips.`
+          : "RALPH learns how often he needs to go from the toilet trips you log. It needs about a day's worth first."}
+      </p>
+      <div className="mb-2">
+        <ToggleRow
+          label="Alert when he's due out"
+          description="Once he's gone his usual time since the last trip. Not while he's asleep."
+          checked={alerts}
+          onChange={setAlerts}
+        />
+      </div>
+      <p className="mb-5 text-xs text-muted-foreground">{ALERTS_HINT}</p>
+      <FormError>{error}</FormError>
+      <Button size="lg" className="w-full" loading={busy} onClick={() => void save()}>
+        Save
       </Button>
     </div>
   );

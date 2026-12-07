@@ -70,6 +70,8 @@ export type Pet = Audit & {
   weigh_in_day: number | null;
   weigh_in_time: string;
   weigh_in_alerts: boolean;
+  /** Phone alert when he's gone his usual time without a toilet trip ("Due out"). */
+  toilet_alerts: boolean;
 };
 
 export type ActivityCategory = "meal" | "toilet" | "sleep" | "activity";
