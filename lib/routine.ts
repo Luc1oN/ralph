@@ -1,4 +1,4 @@
-import { addDaysKey, fromInputValue, todayKey } from "./time";
+import { addDaysKey, CLOCK_SLACK_MS, fromInputValue, todayKey } from "./time";
 import type { Activity, ReminderAlert } from "./types";
 
 // Ralph's routine: meal times and the weekly weigh-in. The server sends the alerts
@@ -59,7 +59,7 @@ export type MealHint = { name: string; time: string; due: boolean };
 const H = 3_600_000;
 
 /**
- * For the Home "Last meal" card: the meal that's due (its time has passed and nothing has been
+ * For the Meal button on Home: the meal that's due (its time has passed and nothing has been
  * logged for it), or else the next one. A meal counts as fed if any meal was logged since halfway
  * back to the previous meal time (at most 3 hours before), as in the server's alerts. A missed meal
  * stays "due" until the next meal's window opens.
@@ -85,7 +85,7 @@ export function mealHint(
   const meals = activities
     .filter((a) => a.category === "meal")
     .map((a) => new Date(a.occurred_at).getTime())
-    .filter((t) => t <= n);
+    .filter((t) => t <= n + CLOCK_SLACK_MS);
   const fed = (i: number) => meals.some((m) => m >= since[i]);
 
   for (let i = 0; i < slots.length; i++) {

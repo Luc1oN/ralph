@@ -1,5 +1,5 @@
 import { summariseSleep, type Night } from "./sleep";
-import { addDaysKey, dayEnd, dayKey, dayStart, diffDaysKey, todayKey } from "./time";
+import { addDaysKey, CLOCK_SLACK_MS, dayEnd, dayKey, dayStart, diffDaysKey, todayKey } from "./time";
 import type {
   Activity,
   MealDetails,
@@ -285,7 +285,7 @@ export function toiletHint(activities: Activity[], now: Date = new Date()): Toil
   const usual = usualToiletGap(activities, now);
   if (usual == null) return null;
   const last = activities
-    .filter((a) => a.category === "toilet" && new Date(a.occurred_at).getTime() <= now.getTime())
+    .filter((a) => a.category === "toilet" && new Date(a.occurred_at).getTime() <= now.getTime() + CLOCK_SLACK_MS)
     .reduce<number | null>((m, a) => Math.max(m ?? 0, new Date(a.occurred_at).getTime()), null);
   if (last == null) return null;
   const since = (now.getTime() - last) / 60_000;

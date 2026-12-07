@@ -10,7 +10,7 @@ import { fmtDateTime, fmtTime, until } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { Reminder } from "@/lib/types";
 
-// The tick-off row shared by Home and the Calendar. Maths lives in lib/reminders.ts.
+// The tick-off row shared by Home, the Daily Log and the Reminders list. Maths lives in lib/reminders.ts.
 
 /**
  * Calendar marks. Shape tells them apart as well as colour (the soft palette's colours are too
@@ -94,7 +94,7 @@ export function ReminderRow({
           className={cn(
             "press grid size-9 shrink-0 place-items-center rounded-full border-2",
             done
-              ? "border-sage bg-sage text-white"
+              ? "border-sage bg-sage text-primary-foreground"
               : "border-border text-transparent hover:border-sage hover:text-sage",
           )}
         >

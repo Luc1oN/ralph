@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "sonner";
 import { SessionProvider } from "@/lib/session";
 import { BASE_PATH } from "@/lib/config";
+import { watchSystemTheme } from "@/lib/theme";
 
 function ServiceWorker() {
   useEffect(() => {
@@ -15,11 +16,17 @@ function ServiceWorker() {
   return null;
 }
 
+function ThemeWatcher() {
+  useEffect(() => watchSystemTheme(), []);
+  return null;
+}
+
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <SessionProvider>
       {children}
       <ServiceWorker />
+      <ThemeWatcher />
       <Toaster
         position="top-center"
         offset="calc(env(safe-area-inset-top) + 12px)"

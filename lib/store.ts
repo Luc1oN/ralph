@@ -199,7 +199,7 @@ async function loadEverything() {
       fetchAll("socialisation_experiences", (q) => q.select("*").eq("household_id", hid).order("sort_order")),
       fetchAll("weight_records", (q) => q.select("*").eq("household_id", hid).order("measured_on")),
       fetchAll("memories", (q) => q.select("*").eq("household_id", hid).order("taken_on", { ascending: false })),
-      // Every reminder, done ones included: the Calendar shows past appointments too.
+      // Every reminder, done ones included: the Reminders list shows past appointments too.
       fetchAll("reminders", (q) => q.select("*").eq("household_id", hid).order("due_at")),
     ]);
 

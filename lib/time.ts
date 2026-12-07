@@ -109,6 +109,12 @@ export function fmtDuration(minutes: number): string {
   return r ? `${h}h ${r}m` : `${h}h`;
 }
 
+/**
+ * How far ahead of "now" an entry can be and still count as already happened. Screens tick their
+ * clock every 30 seconds, so something logged a moment ago can be a few seconds "in the future".
+ */
+export const CLOCK_SLACK_MS = 2 * 60_000;
+
 /** "just now", "12m ago", "2h 15m ago", "yesterday 18:30", "Mon 18:30". */
 export function ago(input: string | Date, now: Date = new Date()): string {
   const d = toDate(input);

@@ -89,7 +89,7 @@ export function Welcome() {
           <KeyRound /> I have an invitation code
         </Button>
       </div>
-      <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-subtle-foreground">
+      <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
         <ShieldCheck className="size-3.5" /> Private to your household. No passwords.
       </p>
     </Screen>

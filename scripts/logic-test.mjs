@@ -19,6 +19,8 @@ const ST = await jiti.import(ROOT + "/lib/stats.ts");
 const D = await jiti.import(ROOT + "/lib/domain.ts");
 const W = await jiti.import(ROOT + "/supabase/functions/ralph-push/webpush.ts");
 const RT = await jiti.import(ROOT + "/lib/routine.ts");
+const TH = await jiti.import(ROOT + "/lib/theme.ts");
+const TB = await jiti.import(ROOT + "/lib/theme-boot.ts");
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("  ✓", name); };
@@ -194,6 +196,9 @@ ok("due out once past his usual gap, never while asleep, nothing until there's a
   assert.equal(ST.toiletHint(all, at("2026-12-02T13:50")).due, false);
   assert.equal(ST.toiletHint([...all, nap("z", "2026-12-02T13:40")], at("2026-12-02T14:15")).due, false);
   assert.equal(ST.toiletHint(dayTrips.slice(0, 4), at("2026-12-02T14:15")), null);
+  // A trip logged a moment ago (a few seconds ahead of the screen's clock) clears "due out".
+  const justOut = { ...wee("j", "2026-12-02T14:15"), occurred_at: new Date(at("2026-12-02T14:15").getTime() + 20_000).toISOString() };
+  assert.equal(ST.toiletHint([...all, justOut], at("2026-12-02T14:15")).due, false);
 });
 
 console.log("Socialisation");
@@ -446,6 +451,9 @@ console.log("\nRoutine: meal times and weigh-in");
     const all = [...early, fed("m3", "2026-12-02T17:35")];
     assert.deepEqual(RT.mealHint(times, all, at("2026-12-02T21:00")), { name: "Breakfast", time: "07:30", due: false });
     assert.deepEqual(RT.mealHint(times, [fed("x", "2026-12-02T08:00")], at("2026-12-02T07:45")), { name: "Breakfast", time: "07:30", due: true });
+    // …but one logged a moment ago counts, even though the screen's clock is up to 30 seconds behind.
+    const justNow = { ...fed("y", "2026-12-02T07:45"), occurred_at: new Date(at("2026-12-02T07:45").getTime() + 20_000).toISOString() };
+    assert.deepEqual(RT.mealHint(times, [justNow], at("2026-12-02T07:45")), { name: "Lunch", time: "12:30", due: false });
   });
   ok("meal times keep their Dublin clock time across the clock change", () => {
     // 29 March 2026: clocks go forward at 01:00. Breakfast is still 07:30 local.
@@ -456,6 +464,45 @@ console.log("\nRoutine: meal times and weigh-in");
     assert.equal(RT.weighInLabel(7, "10:00:00"), "Sundays at 10:00");
     assert.equal(RT.weighInLabel(1, "08:30"), "Mondays at 08:30");
     assert.equal(RT.weighInLabel(null, "10:00"), null);
+  });
+}
+
+console.log("\nNight mode and the Daily Log calendar");
+{
+  ok("night mode follows the phone, a fixed choice, or Ralph's night", () => {
+    const auto = { mode: "auto", nightDark: true };
+    assert.equal(TH.resolveTheme(auto, false, false), "light");
+    assert.equal(TH.resolveTheme(auto, true, false), "dark");
+    assert.equal(TH.resolveTheme(auto, false, true), "dark", "dark while he's down for the night");
+    assert.equal(TH.resolveTheme({ mode: "light", nightDark: true }, true, false), "light");
+    assert.equal(TH.resolveTheme({ mode: "light", nightDark: true }, false, true), "dark");
+    assert.equal(TH.resolveTheme({ mode: "light", nightDark: false }, false, true), "light", "night switch off");
+    assert.equal(TH.resolveTheme({ mode: "dark", nightDark: false }, false, false), "dark");
+  });
+  ok("the boot script sets the same theme before the page draws", () => {
+    const run = (store, systemDark, now = Date.now()) => {
+      let set = null;
+      const ls = { getItem: (k) => store[k] ?? null };
+      const doc = { documentElement: { setAttribute: (_k, v) => (set = v) } };
+      const win = { matchMedia: () => ({ matches: systemDark }) };
+      new Function("localStorage", "document", "window", "Date", TB.THEME_BOOT_SCRIPT)(ls, doc, win, { now: () => now });
+      return set;
+    };
+    const night = (msAgo) => ({ [TB.NIGHT_KEY]: String(Date.now() - msAgo) });
+    assert.equal(run({}, false), "light");
+    assert.equal(run({}, true), "dark");
+    assert.equal(run({ [TB.PREFS_KEY]: JSON.stringify({ mode: "light" }) }, true), "light");
+    assert.equal(run({ [TB.PREFS_KEY]: JSON.stringify({ mode: "dark" }) }, false), "dark");
+    assert.equal(run(night(3 * 3600_000), false), "dark", "Ralph asleep for 3h");
+    assert.equal(run(night(20 * 3600_000), false), "light", "a stale night is ignored");
+    assert.equal(run({ ...night(3600_000), [TB.PREFS_KEY]: JSON.stringify({ mode: "auto", nightDark: false }) }, false), "light");
+  });
+  ok("the calendar's week runs Monday to Sunday, across month ends", () => {
+    assert.deepEqual(R.weekGrid("2026-12-07"), ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]);
+    assert.deepEqual(R.weekGrid("2026-12-13"), R.weekGrid("2026-12-07"));
+    assert.deepEqual(R.weekGrid("2027-01-01"), ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"]);
+    // The week holding the March clock change still has 7 distinct days.
+    assert.equal(new Set(R.weekGrid("2026-03-29")).size, 7);
   });
 }
 

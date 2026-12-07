@@ -29,7 +29,7 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
       repositionInputs={false}
     >
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-50 bg-[rgb(52_43_34/0.32)] backdrop-blur-[2px]" />
+        <Drawer.Overlay className="fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-[2px]" />
         <Drawer.Content
           className={cn(
             "fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[28px] bg-background outline-none",

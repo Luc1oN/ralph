@@ -41,17 +41,18 @@ export type Tone = {
   text: string;
   bg: string;
   solid: string;
-  hex: string;
+  /** CSS colour (a theme variable), for SVG strokes and fills. */
+  color: string;
 };
 
 export const TONES: Record<LogKind, Tone> = {
-  meal: { text: "text-meal", bg: "bg-meal-soft", solid: "bg-meal", hex: "#9a775a" },
-  toilet: { text: "text-toilet", bg: "bg-toilet-soft", solid: "bg-toilet", hex: "#6b8a70" },
-  sleep: { text: "text-sleep", bg: "bg-sleep-soft", solid: "bg-sleep", hex: "#6f7b95" },
-  activity: { text: "text-activity", bg: "bg-activity-soft", solid: "bg-activity", hex: "#b07d4f" },
-  training: { text: "text-training", bg: "bg-training-soft", solid: "bg-training", hex: "#5e7563" },
-  memory: { text: "text-memory", bg: "bg-memory-soft", solid: "bg-memory", hex: "#a47767" },
-  weight: { text: "text-weight", bg: "bg-weight-soft", solid: "bg-weight", hex: "#857766" },
+  meal: { text: "text-meal", bg: "bg-meal-soft", solid: "bg-meal", color: "var(--meal)" },
+  toilet: { text: "text-toilet", bg: "bg-toilet-soft", solid: "bg-toilet", color: "var(--toilet)" },
+  sleep: { text: "text-sleep", bg: "bg-sleep-soft", solid: "bg-sleep", color: "var(--sleep)" },
+  activity: { text: "text-activity", bg: "bg-activity-soft", solid: "bg-activity", color: "var(--activity)" },
+  training: { text: "text-training", bg: "bg-training-soft", solid: "bg-training", color: "var(--training)" },
+  memory: { text: "text-memory", bg: "bg-memory-soft", solid: "bg-memory", color: "var(--memory)" },
+  weight: { text: "text-weight", bg: "bg-weight-soft", solid: "bg-weight", color: "var(--weight)" },
 };
 
 export const KIND_META: Record<LogKind, { label: string; plural: string; icon: LucideIcon }> = {

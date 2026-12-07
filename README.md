@@ -95,7 +95,7 @@ deploy to GitHub Pages. In the repository settings, **Pages → Source must be "
 | Test | How |
 |---|---|
 | Type safety + build | `npm run typecheck && npm run build` |
-| Reminder repeats, Calendar, night-based sleep, toilet "due out", socialisation countdown, data export (30 checks, offline) | `npm run test:logic` |
+| Reminder repeats, calendar weeks, night-based sleep, toilet "due out", meal times, night mode, socialisation countdown, data export (48 checks, offline) | `npm run test:logic` |
 | Database security (51 checks: RLS isolation between households, attribution can't be spoofed, invitation expiry / reuse / revocation, device links and revocation, hidden columns, storage paths, signed-out access) | Run `supabase/tests/ralph_security_test.sql` as one statement. It rolls everything back; success is the error `RALPH_TESTS_PASSED (51 checks)`. |
 | Realtime across devices | Temporarily allow a test household (`update ralph_private.settings set allow_new_households = true;`), run `npm run test:realtime`, then clean up: `delete from public.households where name = 'RALPH realtime test';` and set `allow_new_households` back to `false`. |
 | Two independent browsers | Run `npm run dev` and open `http://localhost:3000/ralph/` **and** `http://127.0.0.1:3000/ralph/` — different origins, so they are two separate devices. Set up in one, invite the other, and log in either. |

@@ -15,6 +15,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AppearanceSettings } from "@/components/appearance-settings";
 import { ExportCard } from "@/components/export-card";
 import { PushSettings } from "@/components/push-settings";
 import { RoutineCard } from "@/components/routine-settings";
@@ -243,6 +244,12 @@ export default function SettingsPage() {
       <section>
         <SectionHeader title="Notifications" />
         <PushSettings />
+      </section>
+
+      {/* Light / night mode */}
+      <section>
+        <SectionHeader title="Appearance" />
+        <AppearanceSettings />
       </section>
 
       {/* Export */}

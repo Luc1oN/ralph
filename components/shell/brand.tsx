@@ -6,7 +6,7 @@ export function Monogram({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "grid place-items-center rounded-[30%] bg-gradient-to-br from-primary to-[#7f6047] font-display font-semibold text-white shadow-[0_10px_30px_-12px_rgb(127_96_71/0.8)]",
+        "grid place-items-center rounded-[30%] bg-gradient-to-br from-[#9a775a] to-[#7f6047] font-display font-semibold text-white shadow-[0_10px_30px_-12px_rgb(127_96_71/0.8)]",
         className,
       )}
     >

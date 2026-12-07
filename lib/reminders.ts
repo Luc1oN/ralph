@@ -1,7 +1,7 @@
 import { addDaysKey, dayKey, fromInputValue, toInputValue } from "./time";
 import type { Reminder } from "./types";
 
-// Reminder maths shared by Home and the Calendar.
+// Reminder maths shared by Home and the Daily Log's calendar.
 // Repeats keep the same Dublin wall-clock time (a 09:00 weekly reminder stays at 09:00 across
 // the clock change), and monthly repeats on the 31st land on the last day of shorter months.
 
@@ -82,6 +82,13 @@ export function monthGrid(month: string): string[] {
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const start = addDaysKey(`${month}-01`, -lead);
   return Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, i) => addDaysKey(start, i));
+}
+
+/** The Monday-to-Sunday week holding `day`. */
+export function weekGrid(day: string): string[] {
+  const [y, m, d] = day.split("-").map(Number);
+  const lead = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) => addDaysKey(day, i - lead));
 }
 
 export function shiftMonth(month: string, n: number): string {

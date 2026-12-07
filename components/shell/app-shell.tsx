@@ -2,22 +2,25 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
-import { CalendarDays, ChartColumn, CloudOff, House, Images, NotebookPen, RefreshCw, Settings, Sprout, WifiOff } from "lucide-react";
+import { useEffect, type ReactNode } from "react";
+import { ChartColumn, CloudOff, House, Images, NotebookPen, RefreshCw, Settings, Sprout, WifiOff } from "lucide-react";
 import { MemberAvatar, Skeleton } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { StorageImage } from "@/components/storage-image";
 import { Wordmark } from "./brand";
 import { useMembers, usePet } from "@/lib/hooks";
 import { useCtx } from "@/lib/session";
-import { flushOutbox, refresh, useStore } from "@/lib/store";
+import { openSleep } from "@/lib/stats";
+import { flushOutbox, refresh, useRows, useStore } from "@/lib/store";
+import { setRalphNight } from "@/lib/theme";
 import { ageText } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import type { SleepDetails } from "@/lib/types";
 
+// Five tabs, like most iPhone apps. Reminders and the calendar live at the top of the Daily Log.
 export const NAV = [
   { href: "/", label: "Home", short: "Home", icon: House },
   { href: "/log/", label: "Daily Log", short: "Log", icon: NotebookPen },
-  { href: "/calendar/", label: "Calendar", short: "Calendar", icon: CalendarDays },
   { href: "/development/", label: "Development", short: "Develop", icon: Sprout },
   { href: "/insights/", label: "Insights", short: "Insights", icon: ChartColumn },
   { href: "/memories/", label: "Memories", short: "Memories", icon: Images },
@@ -27,7 +30,17 @@ const norm = (p: string) => (p.length > 1 ? p.replace(/\/+$/, "") : p) || "/";
 
 function useActive() {
   const path = norm(usePathname() ?? "/");
-  return (href: string) => norm(href) === path;
+  // The old Calendar address now belongs to the Daily Log tab.
+  return (href: string) => norm(href) === (path === "/calendar" ? "/log" : path);
+}
+
+/** Tells the theme when Ralph is down for the night, for "dark while he sleeps". */
+function NightWatch() {
+  const activities = useRows("activities");
+  const sleep = openSleep(activities);
+  const night = sleep && (sleep.details as SleepDetails).kind === "overnight" ? sleep.occurred_at : null;
+  useEffect(() => setRalphNight(night), [night]);
+  return null;
 }
 
 export function SettingsButton({ className }: { className?: string }) {
@@ -133,7 +146,7 @@ function BottomNav() {
   const active = useActive();
   return (
     <nav className="glass fixed inset-x-0 bottom-0 z-30 border-t border-border/60 pb-safe md:hidden">
-      <div className="mx-auto grid h-[var(--nav-height)] max-w-lg grid-cols-6 px-1">
+      <div className="mx-auto grid h-[var(--nav-height)] max-w-lg grid-cols-5 px-1">
         {NAV.map(({ href, short, icon: Icon }) => {
           const on = active(href);
           return (
@@ -151,7 +164,7 @@ function BottomNav() {
               >
                 <Icon className="size-[22px]" strokeWidth={on ? 2 : 1.7} />
               </span>
-              <span className={cn("text-[11px] font-medium", on ? "text-foreground" : "text-muted-foreground")}>{short}</span>
+              <span className={cn("text-[12px] font-medium", on ? "text-foreground" : "text-muted-foreground")}>{short}</span>
             </Link>
           );
         })}
@@ -199,6 +212,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </main>
       <BottomNav />
+      {status === "ready" && <NightWatch />}
     </div>
   );
 }

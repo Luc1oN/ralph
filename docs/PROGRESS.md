@@ -53,6 +53,50 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 
 ## Log
 
+### 2026-12-07 — Quicker Home, night mode, five tabs, darker grey text
+
+- **Home is quicker to use:**
+  - The photo is half as tall (2:1), and Quick log sits right under it with no heading.
+  - "Last meal" and "Last toilet" are folded into the buttons. Each button shows a status:
+    - Meal: "Dinner due" (amber ring) or "2h ago";
+    - Toilet: "Due out" or "10m ago";
+    - Sleep: "Asleep 1h 20m" or "Awake 40m".
+  - Today, Reminders and Recent follow. The socialisation countdown and the install card moved to the bottom.
+- **Night mode** (Settings → Appearance, per phone):
+  - Auto (follows the iPhone's dark mode) / Light / Dark.
+  - "Dark while he's asleep" (on by default): goes dark when his overnight sleep starts and back when he
+    wakes. Naps don't count.
+  - The choice is applied by a tiny script in `<head>` before the page draws, so there's no white flash.
+    The theme colour that tints the status bar follows it too.
+  - Dark palette in `app/globals.css` (`[data-theme="dark"]`). Charts use the same colour variables.
+  - Code: `lib/theme.ts`, `lib/theme-boot.ts`, `components/appearance-settings.tsx`.
+- **Five tabs:** Home, Log, Develop, Insights, Memories. Tab labels went from 11px to 12px.
+  - The Calendar is now at the top of the Daily Log. It shows one week, which opens out to the month,
+    with reminder marks on each day.
+  - Picking a day shows that day's reminders, then its entries. A future day shows just its reminders.
+  - "Reminders" (top right) lists everything still to do and done; "+ → Reminder" adds one.
+  - `/calendar/` now forwards to the Daily Log, so reminder and routine alerts (which open `calendar/`)
+    still land in the right place.
+  - Code: `components/day-calendar.tsx`, `components/reminders-sheet.tsx`.
+- **Darker grey text:**
+  - Captions: `#6f6357` (5.1:1 on the background; was 3.5:1).
+  - Faint text: `#8a7d70` (3.5:1; was about 2:1).
+  - Night-mode captions are 5.9:1.
+- **Bug fixed while testing:** right after tapping Meal or Toilet, the button kept saying "Dinner due" /
+  "Due out" for up to 30 seconds. The screen's clock ticks every 30 s, so a brand-new entry looked like it
+  was in the future. `mealHint()` and `toiletHint()` now allow 2 minutes of slack (`CLOCK_SLACK_MS`).
+- **Verified:**
+  - `tsc`, `next build`, and logic tests 48/48. New checks cover night mode, the boot script, Monday-first
+    weeks across month ends and clock changes, and the clock slack.
+  - On a throwaway household with a day of entries and reminders:
+    - every page and sheet at 375px in light and dark, with no sideways scrolling;
+    - long month names ("September 2026") fit with every calendar button showing.
+  - Night mode end to end: with the phone set to Light, an overnight sleep turned the app dark live, and
+    "Wake up" turned it back.
+  - iPhone Simulator (Home Screen app, dark appearance): welcome, Home and Daily Log fit, and the status
+    bar text stays readable.
+  - The test household and its users were removed; sign-ups stay closed.
+
 ### 2026-12-07 — Meal times, missed-meal nudges, weekly weigh-in and early reminder alerts
 
 - **What it does:** Settings → Routine has two new screens:

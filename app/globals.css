@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Night mode is chosen per phone (Settings → Appearance) and set as <html data-theme="dark">. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* ---------------------------------------------------------------------------
    RALPH design tokens — warm, premium, minimal.
    --------------------------------------------------------------------------- */
@@ -28,8 +31,10 @@
   --clay-soft: #f6e5dd;
 
   --muted: #efe8de;
-  --muted-foreground: #8a7d70;
-  --subtle-foreground: #b1a597;
+  /* Captions and hints: 5.1:1 on the page, 4.8:1 on muted panels (4.5:1 is the readable minimum). */
+  --muted-foreground: #6f6357;
+  /* Icons, placeholders and the least important labels: 3.5:1. */
+  --subtle-foreground: #8a7d70;
   --border: #e7ddd0;
   --input: #e2d7c9;
   --ring: #9a775a;
@@ -57,8 +62,77 @@
   --radius: 1.25rem;
   --shadow-card: 0 1px 2px rgb(73 62 51 / 0.04), 0 10px 30px -14px rgb(73 62 51 / 0.16);
   --shadow-float: 0 2px 6px rgb(73 62 51 / 0.06), 0 18px 40px -16px rgb(73 62 51 / 0.28);
+  --glass: rgb(255 255 255 / 0.78);
+  --overlay: rgb(52 43 34 / 0.32);
+
+  /* Insights charts */
+  --chart-success: #1a8a6e;
+  --chart-accident: #c4622f;
+  --chart-night: #3657b5;
+  --chart-grid: #ece4d9;
+  --chart-axis: #6f6357;
+  --chart-surface: #ffffff;
 
   --nav-height: 4.25rem;
+}
+
+/* Night mode: warm and dim, for 3am wee trips. Text stays at least 4.5:1 (captions 5.9:1 on cards). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #1a1613;
+  --background-deep: #15120f;
+  --foreground: #e8dfd3;
+  --card: #25201b;
+  --card-foreground: #e8dfd3;
+
+  --primary: #c9a383;
+  --primary-strong: #dcb898;
+  --primary-foreground: #1a1613;
+  --primary-soft: #362b22;
+
+  --secondary: #6e5745;
+  --secondary-soft: #2f2620;
+
+  --sage: #93ad96;
+  --sage-soft: #233027;
+
+  --clay: #de8f70;
+  --clay-soft: #3b2620;
+
+  --muted: #2e2822;
+  --muted-foreground: #a89b8b;
+  --subtle-foreground: #84786a;
+  --border: #352e27;
+  --input: #40372f;
+  --ring: #c9a383;
+
+  --meal: #c9a383;
+  --meal-soft: #352a20;
+  --toilet: #93ad96;
+  --toilet-soft: #233027;
+  --sleep: #a3aed0;
+  --sleep-soft: #272b39;
+  --activity: #d6a676;
+  --activity-soft: #3a2d1f;
+  --training: #8fab95;
+  --training-soft: #243027;
+  --memory: #d29d8b;
+  --memory-soft: #3a2824;
+  --weight: #b8a993;
+  --weight-soft: #302a23;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px -14px rgb(0 0 0 / 0.6);
+  --shadow-float: 0 2px 6px rgb(0 0 0 / 0.35), 0 18px 40px -16px rgb(0 0 0 / 0.7);
+  --glass: rgb(37 32 27 / 0.82);
+  --overlay: rgb(0 0 0 / 0.55);
+
+  --chart-success: #45b394;
+  --chart-accident: #e8875a;
+  --chart-night: #8ea2e6;
+  --chart-grid: #352e27;
+  --chart-axis: #a89b8b;
+  --chart-surface: #25201b;
 }
 
 @theme inline {
@@ -204,7 +278,7 @@
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .glass {
-    background: rgb(255 255 255 / 0.78);
+    background: var(--glass);
     -webkit-backdrop-filter: saturate(180%) blur(18px);
     backdrop-filter: saturate(180%) blur(18px);
   }

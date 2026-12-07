@@ -15,8 +15,8 @@ const buttonVariants = cva(
         secondary: "bg-primary-soft text-primary-strong hover:bg-secondary-soft",
         outline: "border border-border bg-card text-foreground hover:bg-muted",
         ghost: "text-foreground hover:bg-muted",
-        sage: "bg-sage text-white hover:brightness-95",
-        danger: "bg-clay-soft text-clay hover:bg-clay hover:text-white",
+        sage: "bg-sage text-primary-foreground hover:brightness-95",
+        danger: "bg-clay-soft text-clay hover:bg-clay hover:text-primary-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

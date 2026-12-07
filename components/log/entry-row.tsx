@@ -61,7 +61,7 @@ export function EntryRow({ entry, members, compact = false }: { entry: FeedEntry
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
         <span className="text-[13px] font-medium tabular text-muted-foreground">{entry.timeLabel}</span>
-        <span className="flex items-center gap-1.5 text-[11px] text-subtle-foreground">
+        <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           {pending && <CloudOff className="size-3 text-clay" aria-label="Waiting to sync" />}
           {!compact && who}
           <MemberAvatar members={members} memberId={entry.created_by} size="xs" />

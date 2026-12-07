@@ -28,17 +28,18 @@ import { cn, plural } from "@/lib/utils";
 
 // Chart colours validated for colour-vision deficiency, contrast and chroma (dataviz validator):
 // the toilet success/accident pair passes all checks on the white card surface. Night sleep is a
-// single series (naps are listed under it), so it needs no legend.
+// single series (naps are listed under it), so it needs no legend. They are theme variables
+// (app/globals.css) so night mode gets its own lighter steps, each above 6:1 on the dark card.
 const C = {
-  success: "#1a8a6e",
-  accident: "#c4622f",
-  night: "#3657b5",
-  meal: "#9a775a",
-  training: "#5e7563",
-  weight: "#9a775a",
-  grid: "#ece4d9",
-  axis: "#8a7d70",
-  surface: "#ffffff",
+  success: "var(--chart-success)",
+  accident: "var(--chart-accident)",
+  night: "var(--chart-night)",
+  meal: "var(--meal)",
+  training: "var(--training)",
+  weight: "var(--meal)",
+  grid: "var(--chart-grid)",
+  axis: "var(--chart-axis)",
+  surface: "var(--chart-surface)",
 };
 
 type Range = "week" | "month";

@@ -3,6 +3,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/fraunces";
 import "./globals.css";
 import { Providers } from "@/components/shell/providers";
+import { THEME_BOOT_SCRIPT } from "@/lib/theme-boot";
 
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -27,13 +28,17 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Updated by lib/theme.ts when night mode is on.
   themeColor: "#f4efe7",
-  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IE">
+    // The boot script sets data-theme before React loads, so React must not complain about it.
+    <html lang="en-IE" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body>
         <Providers>{children}</Providers>
       </body>
