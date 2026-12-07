@@ -329,3 +329,22 @@ export function socialWindow(dob: string | null | undefined, items: Socialisatio
     needsPractice,
   };
 }
+
+/** Round-number gridlines for the weight chart (0.25, 0.5, 1, 2 or 5 kg apart), with room above and below. */
+export function weightScale(kgs: number[]): { domain: [number, number]; ticks: number[] } {
+  if (!kgs.length) return { domain: [0, 1], ticks: [0, 1] };
+  const lo = Math.min(...kgs);
+  const hi = Math.max(...kgs);
+  const span = hi - lo;
+  const step = span <= 1 ? 0.25 : span <= 2 ? 0.5 : span <= 5 ? 1 : span <= 10 ? 2 : 5;
+  const min = Math.max(0, Math.floor((lo - step / 4) / step) * step);
+  const max = Math.ceil((hi + step / 4) / step) * step;
+  const ticks: number[] = [];
+  for (let v = min; v <= max + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
+  return { domain: [min, max], ticks };
+}
+
+/** "2", "2.5", "2.25" — the chart's title already says kg. */
+export function kgTick(v: number): string {
+  return String(Math.round(v * 100) / 100);
+}

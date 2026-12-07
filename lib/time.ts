@@ -146,6 +146,11 @@ export function toInputValue(input: string | Date): string {
   return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
 }
 
+/** A picked YYYY-MM-DD that's later than `max` becomes `max` (iPhone date pickers ignore max). */
+export function clampDay(day: string, max: string): string {
+  return day && day > max ? max : day;
+}
+
 /** <input type="datetime-local"> value (Dublin time) → ISO instant. */
 export function fromInputValue(value: string): string {
   const [date, time = "00:00"] = value.split("T");

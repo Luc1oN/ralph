@@ -12,7 +12,7 @@ import { formatCode, inviteError, normaliseCode } from "@/lib/invite";
 import { uploadPhoto } from "@/lib/media";
 import { friendlyAuthError, useSession } from "@/lib/session";
 import { sb } from "@/lib/supabase";
-import { todayKey } from "@/lib/time";
+import { clampDay, todayKey } from "@/lib/time";
 import { cn, deviceLabel } from "@/lib/utils";
 
 function Screen({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -202,12 +202,12 @@ function SetupFlow({ onBack }: { onBack: () => void }) {
           allowEmpty
         />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
         <Field label="Date of birth">
-          <Input type="date" value={dob} max={todayKey()} onChange={(e) => setDob(e.target.value)} />
+          <Input type="date" value={dob} max={todayKey()} onChange={(e) => setDob(clampDay(e.target.value, todayKey()))} />
         </Field>
         <Field label="Came home">
-          <Input type="date" value={joined} onChange={(e) => setJoined(e.target.value)} />
+          <Input type="date" value={joined} max={todayKey()} onChange={(e) => setJoined(clampDay(e.target.value, todayKey()))} />
         </Field>
       </div>
       <Field label="Food" hint="Used to pre-fill meal logs. You can change all of this later.">

@@ -1,5 +1,5 @@
 // Offline checks for reminder repeats, the Calendar month view, night-based sleep, the toilet
-// "due out" hint, the socialisation countdown and the data export.
+// "due out" hint, the socialisation countdown, the data export, and the fixes from the iPhone review.
 // Run with `npm run test:logic`. No network or database: everything here is pure functions.
 // All times are Europe/Dublin whatever the computer's own timezone is (try TZ=America/New_York).
 import { createRequire } from "node:module";
@@ -15,6 +15,7 @@ const T = await jiti.import(ROOT + "/lib/time.ts");
 const E = await jiti.import(ROOT + "/lib/export.ts");
 const S = await jiti.import(ROOT + "/lib/sleep.ts");
 const ST = await jiti.import(ROOT + "/lib/stats.ts");
+const D = await jiti.import(ROOT + "/lib/domain.ts");
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("  ✓", name); };
@@ -313,5 +314,58 @@ ok("an empty household exports cleanly", () => {
   const e = E.assembleExport({ ...data, activities: [], sessions: [], weights: [], memories: [], reminders: [] }, now);
   assert.equal(e.json.daily_summary.length, 0);
   assert.equal(E.exportFiles(e, "csv").length, 2); // skills + socialisation lists still exist
+});
+console.log("\nFixes from the simulator review");
+const stamp = (created) => ({ created_at: created, created_by: null, updated_at: created, updated_by: null });
+ok("a weigh-in typed in today for Saturday sits on Saturday, marked 'added later'", () => {
+  const w = { id: "w1", household_id: "h", pet_id: "p", weight_kg: 4.8, measured_on: "2026-12-05", notes: null, ...stamp(T.fromInputValue("2026-12-07T10:15")) };
+  const e = D.feedFromWeight(w);
+  assert.equal(T.dayKey(e.at), "2026-12-05");
+  assert.equal(e.subtitle, "Weight · added later");
+  assert.equal(e.timeLabel, "");
+});
+ok("a weigh-in typed in on the day keeps its real time", () => {
+  const created = T.fromInputValue("2026-12-07T10:15");
+  const e = D.feedFromWeight({ id: "w2", household_id: "h", pet_id: "p", weight_kg: 4.9, measured_on: "2026-12-07", notes: null, ...stamp(created) });
+  assert.equal(e.at, created);
+  assert.equal(e.subtitle, "Weight");
+  assert.equal(e.timeLabel, T.fmtTime(created));
+});
+ok("a memory sits on the day it was taken, not the day it was added", () => {
+  const m = { id: "m1", household_id: "h", pet_id: "p", photo_path: null, caption: "Beach", taken_on: "2026-11-29", category: "adventure",
+    is_milestone: false, milestone_title: null, ...stamp(T.fromInputValue("2026-12-07T00:30")) };
+  assert.equal(T.dayKey(D.feedFromMemory(m).at), "2026-11-29");
+});
+ok("weight axis: even steps that cover every weigh-in with room either side", () => {
+  const a = ST.weightScale([3.9, 4.2, 4.8]); // under 1 kg apart: quarter-kilo steps
+  assert.deepEqual(a.ticks, [3.75, 4, 4.25, 4.5, 4.75, 5]);
+  assert.deepEqual(a.domain, [3.75, 5]);
+  const c = ST.weightScale([2.1, 3.4, 4.6]); // 2.5 kg apart: whole kilos
+  assert.deepEqual(c.ticks, [1, 2, 3, 4, 5]);
+  const b = ST.weightScale([4.8]);
+  assert.ok(b.domain[0] < 4.8 && b.domain[1] > 4.8);
+  const steps = b.ticks.slice(1).map((t, i) => Math.round((t - b.ticks[i]) * 100) / 100);
+  assert.ok(steps.every((x) => x === steps[0]), "steps are even");
+  assert.deepEqual(ST.weightScale([]).ticks, [0, 1]);
+  assert.equal(ST.kgTick(4.25), "4.25");
+  assert.equal(ST.kgTick(4), "4");
+});
+ok("Home: before bed it's last night; once he's down it's tonight; in the small hours it's 'so far tonight'", () => {
+  const last = { night: "2026-12-06", ongoing: false };
+  const tonight = { night: "2026-12-07", ongoing: true };
+  assert.deepEqual(S.homeNight(null, last), { night: last, label: "Last night" });
+  assert.deepEqual(S.homeNight(tonight, last), { night: tonight, label: "So far tonight" });
+  assert.equal(S.homeNight(null, { ...last, ongoing: true }).label, "So far tonight");
+  assert.deepEqual(S.homeNight(undefined, undefined), { night: null, label: "Last night" });
+});
+ok("export age range: one week reads '11 weeks old', not '11–11'", () => {
+  assert.equal(E.weeksRange(11, 11), "11 weeks old");
+  assert.equal(E.weeksRange(1, 1), "1 week old");
+  assert.equal(E.weeksRange(10, 11), "10–11 weeks old");
+});
+ok("dates can't go past the limit; blank stays blank", () => {
+  assert.equal(T.clampDay("2026-12-09", "2026-12-07"), "2026-12-07");
+  assert.equal(T.clampDay("2026-12-01", "2026-12-07"), "2026-12-01");
+  assert.equal(T.clampDay("", "2026-12-07"), "");
 });
 console.log(`\n${n} checks passed`);

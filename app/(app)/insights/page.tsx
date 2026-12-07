@@ -21,7 +21,7 @@ import { SettingsButton } from "@/components/shell/app-shell";
 import { weightLabel } from "@/lib/domain";
 import { useNow } from "@/lib/hooks";
 import { wakeText, type Night } from "@/lib/sleep";
-import { dailyStats, pct, summarise, type DayStats, type PeriodSummary } from "@/lib/stats";
+import { dailyStats, kgTick, pct, summarise, weightScale, type DayStats, type PeriodSummary } from "@/lib/stats";
 import { useRows } from "@/lib/store";
 import { addDaysKey, fmtDate, fmtDayMonth, fmtDayShort, fmtDuration, fmtTime, fmtWeekday, todayKey } from "@/lib/time";
 import { cn, plural } from "@/lib/utils";
@@ -198,7 +198,7 @@ export default function InsightsPage() {
 
       <div className="mt-5">
         <ChartCard
-          title="Weight"
+          title="Weight (kg)"
           subtitle={weights.length ? `${weightLabel(weights.at(-1)!.weight_kg)} on ${fmtDate(weights.at(-1)!.measured_on)}` : "No weigh-ins yet"}
           action={
             <button type="button" onClick={() => open({ kind: "weight" })} className="inline-flex items-center gap-1 text-sm font-medium text-primary">
@@ -222,11 +222,11 @@ export default function InsightsPage() {
         >
           <LineChart
             data={weights.map((w) => ({ label: fmtDayMonth(w.measured_on), kg: Number(w.weight_kg) }))}
-            margin={{ top: 12, right: 12, left: -18, bottom: 0 }}
+            margin={{ top: 12, right: 12, left: -8, bottom: 0 }}
           >
             <Grid />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: C.axis, fontSize: 11 }} minTickGap={16} />
-            <YAxis {...yAxisProps} unit="kg" domain={["dataMin - 0.5", "dataMax + 0.5"]} tickFormatter={(v: number) => v.toFixed(1)} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: C.axis, fontSize: 11 }} minTickGap={16} padding={{ left: 14, right: 14 }} />
+            <YAxis {...yAxisProps} {...weightScale(weights.map((w) => Number(w.weight_kg)))} tickFormatter={(v: number) => kgTick(v)} />
             <Tooltip cursor={{ stroke: C.grid, strokeWidth: 1 }} content={(p) => <Tip active={p.active} payload={p.payload as TipPayload} label={p.label} unit=" kg" />} />
             <Line type="monotone" dataKey="kg" name="Weight" stroke={C.weight} strokeWidth={2} dot={{ r: 4, fill: C.weight, stroke: C.surface, strokeWidth: 2 }} activeDot={{ r: 6 }} />
           </LineChart>

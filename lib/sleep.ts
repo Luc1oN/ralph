@@ -184,3 +184,13 @@ export function wakeText(n: number): string {
   if (n === 2) return "woke twice";
   return `woke ${n} times`;
 }
+
+/**
+ * The night Home shows. Once he's gone down this evening it's tonight ("So far tonight"); until then,
+ * and after midnight, it's the night that started yesterday evening ("Last night", or "So far tonight"
+ * while he's still asleep in the small hours).
+ */
+export function homeNight(tonight: Night | null | undefined, lastNight: Night | null | undefined): { night: Night | null; label: string } {
+  if (tonight) return { night: tonight, label: "So far tonight" };
+  return { night: lastNight ?? null, label: lastNight?.ongoing ? "So far tonight" : "Last night" };
+}

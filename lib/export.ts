@@ -381,7 +381,7 @@ export function assembleExport(data: ExportData, now: Date = new Date()): Export
       records: activities.length + sessions.length + weights.length + memories.length + reminders.length,
       firstDay,
       lastDay: today,
-      ageRange: firstAge != null && ageToday.age_weeks != null ? `${Math.floor(firstAge)}–${Math.floor(ageToday.age_weeks)} weeks old` : null,
+      ageRange: firstAge != null && ageToday.age_weeks != null ? weeksRange(Math.floor(firstAge), Math.floor(ageToday.age_weeks)) : null,
       petName: name,
     },
   };
@@ -440,4 +440,10 @@ export async function deliverFiles(files: File[], title: string): Promise<"share
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
   return "downloaded";
+}
+
+/** "11 weeks old", or "9–11 weeks old" when the entries span more than one week of age. */
+export function weeksRange(from: number, to: number): string {
+  if (from === to) return `${to} ${to === 1 ? "week" : "weeks"} old`;
+  return `${from}–${to} weeks old`;
 }

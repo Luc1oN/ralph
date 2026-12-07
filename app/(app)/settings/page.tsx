@@ -33,7 +33,7 @@ import { deletePhoto, uploadPhoto } from "@/lib/media";
 import { useCtx, useSession } from "@/lib/session";
 import { discardOutbox, flushOutbox, updateRow, useRows, useStore } from "@/lib/store";
 import { sb } from "@/lib/supabase";
-import { ageText, ago, dayKey, fmtDate, todayKey, until } from "@/lib/time";
+import { ageText, ago, clampDay, dayKey, fmtDate, todayKey, until } from "@/lib/time";
 import { cn, isIOS, isStandalone } from "@/lib/utils";
 import type { Device, Invitation, Member, Pet } from "@/lib/types";
 
@@ -621,12 +621,12 @@ function ProfileForm({ pet, onDone }: { pet: Pet; onDone: () => void }) {
           allowEmpty
         />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
         <Field label="Date of birth">
-          <Input type="date" value={f.date_of_birth} max={todayKey()} onChange={(e) => set("date_of_birth", e.target.value)} />
+          <Input type="date" value={f.date_of_birth} max={todayKey()} onChange={(e) => set("date_of_birth", clampDay(e.target.value, todayKey()))} />
         </Field>
         <Field label="Came home">
-          <Input type="date" value={f.date_joined} onChange={(e) => set("date_joined", e.target.value)} />
+          <Input type="date" value={f.date_joined} max={todayKey()} onChange={(e) => set("date_joined", clampDay(e.target.value, todayKey()))} />
         </Field>
       </div>
       <Field label="Food">

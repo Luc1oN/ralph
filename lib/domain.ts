@@ -10,7 +10,7 @@ import {
   Utensils,
   type LucideIcon,
 } from "lucide-react";
-import { fmtDuration, fmtTime, hourInTz, minutesBetween } from "./time";
+import { dayKey, dayStart, fmtDuration, fmtTime, hourInTz, minutesBetween } from "./time";
 import type {
   Activity,
   Appetite,
@@ -330,15 +330,25 @@ export function feedFromSession(s: TrainingSession, skills: Map<string, Training
   };
 }
 
+/**
+ * Weigh-ins and memories carry their own date ("Weighed on", the photo's day). Added on that day,
+ * they sit at the time they were added; added later, they go on their own day with no time.
+ */
+function placeOnDay(day: string, createdAt: string): { at: string; timeLabel: string; later: boolean } {
+  if (dayKey(createdAt) === day) return { at: createdAt, timeLabel: fmtTime(createdAt), later: false };
+  return { at: new Date(dayStart(day).getTime() + 12 * 3_600_000).toISOString(), timeLabel: "", later: true };
+}
+
 export function feedFromWeight(w: WeightRecord): FeedEntry {
+  const place = placeOnDay(w.measured_on, w.created_at);
   return {
     key: `w:${w.id}`,
     kind: "weight",
-    at: w.created_at,
+    at: place.at,
     endAt: null,
     title: `Weighed ${Number(w.weight_kg).toFixed(2).replace(/\.?0+$/, "")} kg`,
-    subtitle: "Weight",
-    timeLabel: fmtTime(w.created_at),
+    subtitle: place.later ? "Weight · added later" : "Weight",
+    timeLabel: place.timeLabel,
     notes: w.notes,
     flag: null,
     created_by: w.created_by,
@@ -350,14 +360,15 @@ export function feedFromWeight(w: WeightRecord): FeedEntry {
 }
 
 export function feedFromMemory(m: Memory): FeedEntry {
+  const place = placeOnDay(m.taken_on, m.created_at);
   return {
     key: `m:${m.id}`,
     kind: "memory",
-    at: m.created_at,
+    at: place.at,
     endAt: null,
     title: m.is_milestone ? m.milestone_title ?? "Milestone" : m.caption?.split("\n")[0] || "New memory",
     subtitle: m.is_milestone ? "Milestone" : join("Memory", labelOf(MEMORY_CATEGORIES, m.category)),
-    timeLabel: fmtTime(m.created_at),
+    timeLabel: place.timeLabel,
     notes: m.is_milestone ? m.caption : null,
     flag: m.is_milestone ? "milestone" : null,
     created_by: m.created_by,

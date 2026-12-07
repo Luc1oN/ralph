@@ -61,7 +61,7 @@ export function InstallCard() {
       >
         <X className="size-4" />
       </button>
-      <p className="font-display text-xl font-semibold">Put RALPH on your Home Screen</p>
+      <p className="pr-8 font-display text-xl font-semibold">Put RALPH on your Home Screen</p>
       {ios ? (
         <>
           <ol className="mt-3 space-y-2 text-sm text-muted-foreground">

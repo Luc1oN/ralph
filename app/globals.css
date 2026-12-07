@@ -163,6 +163,25 @@
   input, textarea, select {
     font-size: 16px; /* prevents iOS zoom on focus */
   }
+  /* iPhone Safari gives date and time boxes a fixed minimum width, so they spill out of their space.
+     Drawing them as plain boxes lets them fit; the native picker still opens on tap. */
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    line-height: normal;
+  }
+  /* Drawn plain, iPhone puts the date at the top of the box. All date boxes are h-12 (48px less a
+     1px border top and bottom), so a matching line height centres it like a text box. */
+  input::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+    line-height: calc(3rem - 2px);
+  }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;

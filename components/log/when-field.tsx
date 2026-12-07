@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { CalendarClock } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { dayKey, fmtTime, fromInputValue, relativeDayLabel, toInputValue } from "@/lib/time";
+import { clampDay, dayKey, fmtTime, fromInputValue, relativeDayLabel, toInputValue } from "@/lib/time";
 
 const OFFSETS = [
   { label: "Now", mins: 0 },
@@ -12,6 +12,8 @@ const OFFSETS = [
   { label: "30m ago", mins: 30 },
   { label: "1h ago", mins: 60 },
 ];
+
+const FUTURE_SLACK_MIN = 5;
 
 /** Time picker tuned for logging: one tap for "now" or a recent offset, or pick exactly. */
 export function WhenField({
@@ -25,10 +27,11 @@ export function WhenField({
   onChange: (iso: string) => void;
   label?: string;
   quick?: boolean;
-  /** Allow any future time (reminders). Logged entries can't be more than an hour ahead. */
+  /** Allow any future time (reminders). Logged entries can't be in the future. */
   future?: boolean;
 }) {
   const [custom, setCustom] = useState(!quick);
+  const [wasFuture, setWasFuture] = useState(false);
   const [baseNow] = useState(() => Date.now());
   const selectedOffset = useMemo(() => {
     const diff = Math.round((baseNow - new Date(value).getTime()) / 60_000);
@@ -50,6 +53,7 @@ export function WhenField({
               type="button"
               onClick={() => {
                 setCustom(false);
+                setWasFuture(false);
                 onChange(new Date(baseNow - o.mins * 60_000).toISOString());
               }}
               className={cn(
@@ -81,10 +85,18 @@ export function WhenField({
           type="datetime-local"
           className="mt-2 h-12 w-full rounded-2xl border border-input bg-card px-4 text-[16px] tabular focus:border-primary focus:outline-none"
           value={toInputValue(value)}
-          max={future ? undefined : toInputValue(new Date(Date.now() + 60 * 60_000))}
-          onChange={(e) => e.target.value && onChange(fromInputValue(e.target.value))}
+          max={future ? undefined : toInputValue(new Date())}
+          onChange={(e) => {
+            if (!e.target.value) return;
+            const picked = fromInputValue(e.target.value);
+            // iPhone's picker ignores max, so catch a future time here. A few minutes' slack covers clocks being out.
+            const late = !future && new Date(picked).getTime() > Date.now() + FUTURE_SLACK_MIN * 60_000;
+            setWasFuture(late);
+            onChange(late ? new Date().toISOString() : picked);
+          }}
         />
       )}
+      {wasFuture && <p className="mt-1.5 text-xs text-clay">That time hasn&apos;t happened yet, so it&apos;s set to now.</p>}
     </div>
   );
 }
@@ -108,7 +120,7 @@ export function DateField({
         className="h-12 w-full rounded-2xl border border-input bg-card px-4 text-[16px] tabular focus:border-primary focus:outline-none"
         value={value}
         max={max}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(max ? clampDay(e.target.value, max) : e.target.value)}
       />
     </div>
   );

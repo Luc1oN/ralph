@@ -250,6 +250,7 @@ export function ToiletForm({ edit, onDone }: FormProps<Activity>) {
           description={accident ? "Logged as an accident." : "Logged as a success."}
           checked={accident}
           onChange={setAccident}
+          tone="clay"
         />
       </div>
       {hasPoo && (

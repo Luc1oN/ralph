@@ -52,6 +52,28 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 
 ## Log
 
+### 2026-12-07 — Fixes from the iPhone simulator review
+
+- Found by running the app in the iOS Simulator (iPhone 17, Safari) on a throwaway household.
+- **Date boxes:** iPhone Safari gave date/time inputs a fixed minimum width, so side-by-side boxes
+  (setup, Ralph's profile) overflowed the card. Now drawn plain (`appearance: none`, `min-width: 0`),
+  with the text centred via the line height of `::-webkit-date-and-time-value`.
+- **Future dates:** iPhone pickers ignore `max`, so a future meal/toilet time is set to now with a note,
+  and Date of birth, Came home and socialisation "Introduced on" can't go past today.
+- **Back-dated weigh-ins and memories** show on the day they're for (noon, "added later"), not the day
+  they were typed. The entry sheet header drops the misleading time.
+- **Weight chart:** rounded ticks in tidy steps (0.25 / 0.5 / 1 / 2 / 5 kg), less dead space, title
+  "Weight (kg)".
+- **Home:** "Last night" vs "So far tonight" is picked by `homeNight` (so far tonight only once he's
+  down this evening or still asleep); Last meal/toilet details wrap to two lines instead of cutting off.
+- **Smaller fixes:** the install card X no longer overlaps the title; the Daily Log has room under the
+  last row so the + button doesn't cover it; the accident switch is clay, not green; socialisation
+  shows "Last noted today/yesterday" instead of a weekday; the export says "11 weeks old" instead of
+  "11–11 weeks old".
+- `npm run test:logic` covers placement, the weight scale, the night label, the export age and date
+  clamping (37/37, also with `TZ=America/New_York`). Verified on screen in the simulator; test data,
+  guest user and the setup opening removed afterwards.
+
 ### 2026-12-02 — Sleep counted by night, Night wee, "due out", socialisation countdown (Shane's requests)
 
 - **Why:** sleep totals were misleading. Home and Insights split sleep at midnight, while the Daily Log

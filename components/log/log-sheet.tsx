@@ -306,7 +306,8 @@ function EntryDetail({
         <div>
           <p className="text-sm text-muted-foreground">{meta.plural}</p>
           <p className="text-[15px] font-medium">
-            {entry.timeLabel} · {fmtDate(dayKey(entry.at))}
+            {entry.timeLabel ? `${entry.timeLabel} · ` : ""}
+            {fmtDate(dayKey(entry.at))}
           </p>
         </div>
       </div>

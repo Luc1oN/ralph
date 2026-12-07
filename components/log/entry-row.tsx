@@ -93,8 +93,9 @@ export function useFeed(filter?: { kinds?: LogKind[]; from?: number; to?: number
       if (inRange(a.occurred_at)) out.push(feedFromActivity(a));
     }
     if (want("training")) for (const s of sessions) if (inRange(s.occurred_at)) out.push(feedFromSession(s, skillMap));
-    if (want("weight")) for (const w of weights) if (inRange(w.created_at)) out.push(feedFromWeight(w));
-    if (want("memory")) for (const m of memories) if (inRange(m.created_at)) out.push(feedFromMemory(m));
+    // Weigh-ins and memories go on their own date, not the day someone typed them in.
+    if (want("weight")) for (const w of weights) { const e = feedFromWeight(w); if (inRange(e.at)) out.push(e); }
+    if (want("memory")) for (const m of memories) { const e = feedFromMemory(m); if (inRange(e.at)) out.push(e); }
     const filtered = filter?.member ? out.filter((e) => e.created_by === filter.member) : out;
     return filtered.sort((a, b) => b.at.localeCompare(a.at));
   }, [activities, sessions, weights, memories, skills, filter?.kinds, filter?.from, filter?.to, filter?.member]);

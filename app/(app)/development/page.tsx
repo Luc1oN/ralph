@@ -24,7 +24,7 @@ import {
 import { useActiveSkills, useMembers, useNow, usePet } from "@/lib/hooks";
 import { accidentFreeStreak, crateStats, dailyStats, pct, summarise } from "@/lib/stats";
 import { insertRow, updateRow, useRows } from "@/lib/store";
-import { addDaysKey, ago, dayKey, dayStart, fmtDate, fmtDayShort, fmtWeekday, todayKey } from "@/lib/time";
+import { addDaysKey, ago, clampDay, dayKey, dayStart, fmtDate, fmtDayShort, fmtWeekday, relativeDayLabel, todayKey } from "@/lib/time";
 import { cn, plural } from "@/lib/utils";
 import type { Member, SkillStatus, SocialStatus, Socialisation, TrainingSession, TrainingSkill } from "@/lib/types";
 
@@ -330,7 +330,7 @@ function SkillEditor({
         </div>
       </div>
       <Field label="Introduced on">
-        <Input type="date" value={introduced} max={todayKey()} onChange={(e) => setIntroduced(e.target.value)} />
+        <Input type="date" value={introduced} max={todayKey()} onChange={(e) => setIntroduced(clampDay(e.target.value, todayKey()))} />
       </Field>
       <Field label="Notes">
         <Textarea value={notes} placeholder="Cues you use, what works, what doesn't…" onChange={(e) => setNotes(e.target.value)} />
@@ -448,7 +448,7 @@ function SocialTab() {
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-semibold">{i.name}</span>
                   <span className="block truncate text-[13px] text-muted-foreground">
-                    {i.last_exposed_on ? `Last ${fmtDayShort(i.last_exposed_on)}` : i.description}
+                    {i.last_exposed_on ? `Last noted ${lastNotedDay(i.last_exposed_on)}` : i.description}
                   </span>
                 </span>
                 <Pill className={meta.tone}>{meta.label}</Pill>
@@ -609,4 +609,10 @@ function AddNamedSheet({
       </Button>
     </Sheet>
   );
+}
+
+/** "today", "yesterday", or "Sat, 5 Dec". */
+function lastNotedDay(day: string): string {
+  const rel = relativeDayLabel(day);
+  return rel === "Today" || rel === "Yesterday" ? rel.toLowerCase() : rel;
 }

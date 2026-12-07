@@ -142,12 +142,16 @@ export function ToggleRow({
   description,
   checked,
   onChange,
+  tone = "sage",
 }: {
   label: React.ReactNode;
   description?: React.ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  /** Colour when on: sage for good things, clay for things that went wrong (an accident). */
+  tone?: "sage" | "clay";
 }) {
+  const on = tone === "clay" ? { track: "bg-clay", tick: "text-clay" } : { track: "bg-sage", tick: "text-sage" };
   return (
     <button
       type="button"
@@ -163,7 +167,7 @@ export function ToggleRow({
       <span
         className={cn(
           "relative h-7 w-12 shrink-0 rounded-full transition-colors",
-          checked ? "bg-sage" : "bg-border",
+          checked ? on.track : "bg-border",
         )}
       >
         <span
@@ -172,7 +176,7 @@ export function ToggleRow({
             checked ? "translate-x-[22px]" : "translate-x-0.5",
           )}
         >
-          {checked && <Check className="size-3.5 text-sage" />}
+          {checked && <Check className={cn("size-3.5", on.tick)} />}
         </span>
       </span>
     </button>

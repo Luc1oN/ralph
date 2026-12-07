@@ -16,7 +16,7 @@ import { ReminderRow } from "@/components/reminders";
 import { TONES, describeActivity, feedFromActivity, type LogKind } from "@/lib/domain";
 import { useMembers, useNow, usePet } from "@/lib/hooks";
 import { useCtx } from "@/lib/session";
-import { wakeText } from "@/lib/sleep";
+import { homeNight, wakeText } from "@/lib/sleep";
 import { accidentFreeStreak, dailyStats, lastOfCategory, openSleep, socialWindow, toiletHint, SOCIAL_WINDOW_CLOSING_DAYS, SOCIAL_WINDOW_SHUT_DAYS, type SocialWindow } from "@/lib/stats";
 import { useRows } from "@/lib/store";
 import { addDaysKey, ago, ageText, fmtDayLong, fmtDayShort, fmtDuration, greeting, homeForText, minutesBetween, todayKey } from "@/lib/time";
@@ -39,7 +39,7 @@ export default function HomePage() {
     () => dailyStats(addDaysKey(today, -1), today, activities, sessions, now),
     [today, activities, sessions, now],
   );
-  const lastNight = yesterday.night;
+  const { night: lastNight, label: nightLabel } = homeNight(stats.night, yesterday.night);
   const toilet = useMemo(() => toiletHint(activities, now), [activities, now]);
   const social = useMemo(() => socialWindow(pet?.date_of_birth, socialItems, today), [pet?.date_of_birth, socialItems, today]);
   const streak = useMemo(() => accidentFreeStreak(activities, today), [activities, today]);
@@ -164,7 +164,7 @@ export default function HomePage() {
           </div>
           <div className="mt-5 grid grid-cols-3 divide-x divide-border/80 rounded-2xl bg-background/70 py-3 text-center">
             <MiniStat
-              label={lastNight?.ongoing ? "So far tonight" : "Last night"}
+              label={nightLabel}
               value={lastNight ? fmtDuration(lastNight.asleepMinutes) : "–"}
               note={lastNight ? wakeText(lastNight.wakeUps.length) : undefined}
             />
@@ -270,7 +270,7 @@ function LastCard({
         <span className="text-[13px] font-medium text-muted-foreground">{label}</span>
       </div>
       <p className="mt-3 font-display text-[22px] font-semibold leading-tight">{when ?? "—"}</p>
-      <p className={cn("mt-0.5 truncate text-[13px]", warn ? "text-clay" : "text-muted-foreground")}>{detail}</p>
+      <p className={cn("mt-0.5 line-clamp-2 text-[13px] leading-snug", warn ? "text-clay" : "text-muted-foreground")}>{detail}</p>
       {extra && <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{extra}</p>}
     </button>
   );

@@ -13,7 +13,7 @@ import { KIND_META, type LogKind } from "@/lib/domain";
 import { useMembers, useNow } from "@/lib/hooks";
 import { summariseSleep, wakeText } from "@/lib/sleep";
 import { ensureActivitiesFrom, useRows } from "@/lib/store";
-import { addDaysKey, dayEnd, dayStart, fmtDayLong, fmtDuration, relativeDayLabel, todayKey } from "@/lib/time";
+import { addDaysKey, clampDay, dayEnd, dayStart, fmtDayLong, fmtDuration, relativeDayLabel, todayKey } from "@/lib/time";
 import { plural } from "@/lib/utils";
 
 type KindFilter = "all" | LogKind;
@@ -136,7 +136,7 @@ export default function LogPage() {
             className="pointer-events-none absolute inset-0 opacity-0"
             value={day}
             max={today}
-            onChange={(e) => e.target.value && setDay(e.target.value)}
+            onChange={(e) => e.target.value && setDay(clampDay(e.target.value, today))}
             tabIndex={-1}
           />
         </button>
@@ -169,6 +169,8 @@ export default function LogPage() {
           </EmptyState>
         )}
       </Card>
+      {/* Room to scroll the last entry clear of the + button. */}
+      <div aria-hidden className="h-20 md:hidden" />
 
       {/* Add button */}
       <button
