@@ -1,5 +1,6 @@
 // Offline checks for reminder repeats, the Calendar month view, night-based sleep, the toilet
-// "due out" hint, the socialisation countdown, the data export, and the fixes from the iPhone review.
+// "due out" hint, the socialisation countdown, the data export, the fixes from the iPhone review,
+// and the Web Push encryption used for reminder notifications (against RFC 8291's worked example).
 // Run with `npm run test:logic`. No network or database: everything here is pure functions.
 // All times are Europe/Dublin whatever the computer's own timezone is (try TZ=America/New_York).
 import { createRequire } from "node:module";
@@ -16,9 +17,11 @@ const E = await jiti.import(ROOT + "/lib/export.ts");
 const S = await jiti.import(ROOT + "/lib/sleep.ts");
 const ST = await jiti.import(ROOT + "/lib/stats.ts");
 const D = await jiti.import(ROOT + "/lib/domain.ts");
+const W = await jiti.import(ROOT + "/supabase/functions/ralph-push/webpush.ts");
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("  ✓", name); };
+const okAsync = async (name, fn) => { await fn(); n++; console.log("  ✓", name); };
 const dublin = (iso) => T.toInputValue(iso);
 const rem = (o) => ({ id: o.id ?? "r1", household_id: "h", pet_id: "p", title: o.title ?? "Vet", due_at: o.due_at, repeat: o.repeat ?? "none",
   notes: o.notes ?? null, completed_at: o.completed_at ?? null, completed_by: o.completed_by ?? null,
@@ -367,5 +370,47 @@ ok("dates can't go past the limit; blank stays blank", () => {
   assert.equal(T.clampDay("2026-12-09", "2026-12-07"), "2026-12-07");
   assert.equal(T.clampDay("2026-12-01", "2026-12-07"), "2026-12-01");
   assert.equal(T.clampDay("", "2026-12-07"), "");
+});
+
+console.log("\nPhone notifications (Web Push)");
+await okAsync("encryption matches the worked example in RFC 8291 byte for byte", async () => {
+  const ECDH = { name: "ECDH", namedCurve: "P-256" };
+  const asPublic = W.unb64u("BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8");
+  const jwk = { kty: "EC", crv: "P-256", d: "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw",
+    x: W.b64u(asPublic.slice(1, 33)), y: W.b64u(asPublic.slice(33, 65)), ext: true };
+  const serverKeys = {
+    privateKey: await crypto.subtle.importKey("jwk", jwk, ECDH, true, ["deriveBits"]),
+    publicKey: await crypto.subtle.importKey("raw", asPublic, ECDH, true, []),
+  };
+  const body = await W.encryptPayload(
+    new TextEncoder().encode("When I grow up, I want to be a watermelon"),
+    W.unb64u("BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"),
+    W.unb64u("BTBZMqHH6r4Tts7J_aSIgg"),
+    { serverKeys, salt: W.unb64u("DGv6ra1nlYgDCS1FRnbzlw") },
+  );
+  assert.equal(body.length, 144);
+  assert.equal(W.b64u(body.slice(0, 86)),
+    "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8");
+  assert.equal(W.b64u(body.slice(86)),
+    "8pfeW0KbunFT06SuDKoJH9Ql87S1QUrdirN6GcG7sFz1y1sqLgVi1VhjVkHsUoEsbI_0LpXMuGvnzQ");
+});
+await okAsync("VAPID token is signed by our key, for the push service's origin, and expires within a day", async () => {
+  const keys = await W.generateVapidKeys();
+  assert.equal(W.unb64u(keys.publicKey).length, 65);
+  const auth = await W.vapidAuthorization("https://web.push.apple.com/QGuQyavXutnMZ7j", keys, "https://luc1on.github.io/ralph/");
+  const [, jwt, k] = auth.match(/^vapid t=([^,]+), k=(.+)$/);
+  assert.equal(k, keys.publicKey);
+  const [h, c, sig] = jwt.split(".");
+  const claims = JSON.parse(new TextDecoder().decode(W.unb64u(c)));
+  assert.equal(claims.aud, "https://web.push.apple.com");
+  assert.equal(claims.sub, "https://luc1on.github.io/ralph/");
+  assert.ok(claims.exp > Date.now() / 1000 && claims.exp <= Date.now() / 1000 + 86400);
+  const pub = await crypto.subtle.importKey("raw", W.unb64u(keys.publicKey), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+  assert.ok(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pub, W.unb64u(sig), new TextEncoder().encode(`${h}.${c}`)));
+});
+ok("base64 helpers read padded and url-safe forms alike", () => {
+  assert.deepEqual([...W.unb64u("+/8=")], [251, 255]);
+  assert.deepEqual([...W.unb64u("-_8")], [251, 255]);
+  assert.equal(W.b64u(new Uint8Array([251, 255])), "-_8");
 });
 console.log(`\n${n} checks passed`);

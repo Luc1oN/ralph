@@ -696,6 +696,9 @@ export function ReminderForm({ edit, onDone, due: initialDue }: FormProps<Remind
         <Input autoFocus={!edit} value={title} maxLength={80} placeholder="e.g. Worming tablet, Vet check-up" onChange={(e) => setTitle(e.target.value)} />
       </Field>
       <WhenField label="Due" value={due} onChange={setDue} quick={false} future />
+      <p className="-mt-3 mb-5 text-xs text-muted-foreground">
+        Phones with notifications turned on in Settings get an alert at this time.
+      </p>
       <Field label="Repeats">
         <ChoiceChips columns={4} size="sm" options={REPEATS} value={repeat} onChange={(v) => v && setRepeat(v)} />
       </Field>

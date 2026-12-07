@@ -17,6 +17,42 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Reminder notifications (sent by the ralph-push Edge Function). iPhone requires every push to show
+// a notification, so this always shows one, even if the message can't be read.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "RALPH", {
+      body: data.body || "",
+      tag: data.tag,
+      icon: `${SCOPE}icons/icon-192.png`,
+      data: { url: new URL(data.url || "", self.registration.scope).href },
+    }),
+  );
+});
+
+// Tapping a notification opens the app on the right page (reusing an open window if there is one).
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || self.registration.scope;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
+      const open = windows.find((w) => w.url.startsWith(self.registration.scope));
+      if (open) {
+        await open.focus();
+        if ("navigate" in open) return open.navigate(url).catch(() => undefined);
+        return undefined;
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
+});
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;

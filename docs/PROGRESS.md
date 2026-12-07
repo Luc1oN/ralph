@@ -40,8 +40,9 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 
 ### Known limitations / later
 
-- No push notifications (reminders are in-app only), by design. Shane links reminders to his own calendar
-  with a separate skill that reads the `reminders` table; the app itself doesn't create calendar events.
+- Reminder notifications need the Home Screen app on iPhone (Apple's rule) and are switched on per phone in
+  Settings. The iOS Simulator can't receive Web Push, so real-device delivery is tested on Shane's iPhone.
+  Shane also links reminders to his own calendar with a separate skill that reads the `reminders` table.
 - Updates and deletes need a connection; only *new* entries are queued offline.
 - Photos are not queued offline (the form keeps them so nothing is lost; save again when online).
 - "Undo" after deleting re-creates the entry, so it is re-attributed to whoever pressed Undo.
@@ -51,6 +52,30 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
   `household_id` + `pet_id`.
 
 ## Log
+
+### 2026-12-07 — Phone reminders (Web Push)
+
+- **What it does:** a phone with notifications turned on (Settings → Notifications) gets an alert when a
+  reminder is due, even with RALPH closed. Repeating reminders alert at each time until ticked off. Tapping
+  the alert opens the Calendar. Every phone in the household that turned them on gets them.
+- **How:** `pg_cron` runs `ralph_private.push_tick()` every minute. It only calls the `ralph-push` Edge
+  Function when a reminder is due and a phone is subscribed. The function claims due reminders
+  (`push_sent` stops repeats), encrypts each alert (RFC 8291 aes128gcm) and signs it with VAPID (RFC 8292)
+  using WebCrypto only. The sender keys are made by the function on first use and stay in
+  `ralph_private.push_config`. Dead subscriptions (404/410, or 10 failures) are dropped. Migration
+  `20261207000100_ralph_push.sql`; function in `supabase/functions/ralph-push/`.
+- **Client:** `lib/push.ts` and `components/push-settings.tsx`. They ask permission straight from the tap
+  (iPhone rule), show "install first" in Safari, and give up on push-service steps that never answer
+  instead of hanging on "Checking…". The service worker shows the alert and opens the right page.
+- **Verified:**
+  - Logic tests 40/40, including the RFC 8291 example byte for byte and VAPID sign/verify.
+  - DB checks 17/17: daily, weekly and monthly reminders across clock changes and month ends; access
+    rights.
+  - End to end on a throwaway household, against Mozilla's real push service: a due reminder was sent by
+    the cron job, accepted (201) and decrypted to the right payload 1–3 s after its time, on both a plain
+    and a key-bound channel. It was not sent twice.
+  - The iOS Simulator never answers `pushManager.getSubscription()`, so delivery to Apple is checked on a
+    real iPhone.
 
 ### 2026-12-07 — Fixes from the iPhone simulator review
 
