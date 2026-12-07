@@ -69,9 +69,6 @@ export default function HomePage() {
           <StorageImage path={pet.photo_path} className="absolute inset-0 size-full" />
         ) : (
           <div className="absolute inset-0 bg-gradient-to-br from-secondary via-secondary-soft to-background">
-            <div className="absolute right-6 top-6">
-              <Monogram className="size-14 text-[30px]" />
-            </div>
             <Link
               href="/settings/"
               className="glass absolute left-5 top-5 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-foreground"
@@ -80,10 +77,17 @@ export default function HomePage() {
             </Link>
           </div>
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[rgb(40_32_24/0.72)] via-[rgb(40_32_24/0.12)] to-transparent" />
-        {sleeping && (
-          <div className="glass absolute right-4 top-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold text-sleep">
-            <Moon className="size-3.5 animate-pulse-soft" /> Asleep · {fmtDuration(minutesBetween(sleeping.occurred_at, now))}
+        {/* Shading for the white text. It sits over the "Add photo" link, so it must let taps through. */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[rgb(40_32_24/0.72)] via-[rgb(40_32_24/0.12)] to-transparent" />
+        {/* Top right: the placeholder (no photo yet) with the Asleep badge under it, so they never overlap. */}
+        {(!pet?.photo_path || sleeping) && (
+          <div className="absolute right-5 top-5 flex flex-col items-end gap-2.5">
+            {!pet?.photo_path && <Monogram className="size-14 text-[30px]" />}
+            {sleeping && (
+              <div className="glass inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold text-sleep">
+                <Moon className="size-3.5 animate-pulse-soft" /> Asleep · {fmtDuration(minutesBetween(sleeping.occurred_at, now))}
+              </div>
+            )}
           </div>
         )}
         <div className="absolute inset-x-0 bottom-0 p-5 text-white md:p-7">

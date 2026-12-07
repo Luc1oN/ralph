@@ -73,6 +73,9 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 - `npm run test:logic` covers placement, the weight scale, the night label, the export age and date
   clamping (37/37, also with `TZ=America/New_York`). Verified on screen in the simulator; test data,
   guest user and the setup opening removed afterwards.
+- **Home hero (no photo yet):** the "Asleep" badge sat on top of the R placeholder; they now stack in
+  the top-right corner. The text shading also covered "Add Ralph's photo", so taps on it did nothing;
+  it now lets taps through. Checked on the iPhone simulator with the hero markup and the built CSS.
 
 ### 2026-12-02 — Sleep counted by night, Night wee, "due out", socialisation countdown (Shane's requests)
 
