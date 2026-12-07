@@ -60,6 +60,16 @@ export type Pet = Audit & {
   meals_per_day: number;
   training_goal_per_day: number;
   notes: string | null;
+  /** "HH:MM:SS", any order. Empty until set in Settings → Routine. */
+  meal_times: string[];
+  /** Phone alert at each meal time (skipped if he's already been fed). */
+  meal_alerts: boolean;
+  /** Phone nudge 30 minutes after a meal time if no meal has been logged. */
+  meal_missed_alerts: boolean;
+  /** ISO weekday, 1 = Monday … 7 = Sunday. */
+  weigh_in_day: number | null;
+  weigh_in_time: string;
+  weigh_in_alerts: boolean;
 };
 
 export type ActivityCategory = "meal" | "toilet" | "sleep" | "activity";
@@ -178,6 +188,8 @@ export type Memory = Audit & {
 };
 
 export type ReminderRepeat = "none" | "daily" | "weekly" | "monthly";
+/** Minutes before its time that a reminder alerts phones. */
+export type ReminderAlert = 0 | 15 | 30 | 60 | 120 | 1440;
 
 export type Reminder = Audit & {
   id: string;
@@ -186,6 +198,7 @@ export type Reminder = Audit & {
   title: string;
   due_at: string;
   repeat: ReminderRepeat;
+  alert_before_minutes: ReminderAlert;
   notes: string | null;
   completed_at: string | null;
   completed_by: string | null;

@@ -18,6 +18,7 @@ import { useMembers, useNow, usePet } from "@/lib/hooks";
 import { useCtx } from "@/lib/session";
 import { homeNight, wakeText } from "@/lib/sleep";
 import { accidentFreeStreak, dailyStats, lastOfCategory, openSleep, socialWindow, toiletHint, SOCIAL_WINDOW_CLOSING_DAYS, SOCIAL_WINDOW_SHUT_DAYS, type SocialWindow } from "@/lib/stats";
+import { mealHint } from "@/lib/routine";
 import { useRows } from "@/lib/store";
 import { addDaysKey, ago, ageText, fmtDayLong, fmtDayShort, fmtDuration, greeting, homeForText, minutesBetween, todayKey } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,7 @@ export default function HomePage() {
   );
   const { night: lastNight, label: nightLabel } = homeNight(stats.night, yesterday.night);
   const toilet = useMemo(() => toiletHint(activities, now), [activities, now]);
+  const meal = useMemo(() => mealHint(pet?.meal_times, activities, now), [pet?.meal_times, activities, now]);
   const social = useMemo(() => socialWindow(pet?.date_of_birth, socialItems, today), [pet?.date_of_birth, socialItems, today]);
   const streak = useMemo(() => accidentFreeStreak(activities, today), [activities, today]);
   const sleeping = openSleep(activities);
@@ -108,7 +110,22 @@ export default function HomePage() {
           label="Last meal"
           when={lastMeal ? ago(lastMeal.occurred_at, now) : null}
           detail={lastMeal ? [describeActivity(lastMeal, now).title, describeActivity(lastMeal, now).subtitle].filter(Boolean).join(" · ") : "Nothing logged yet"}
-          onClick={() => (lastMeal ? open({ kind: "detail", entry: feedFromActivity(lastMeal, now) }) : open({ kind: "meal" }))}
+          onClick={() =>
+            lastMeal && !meal?.due ? open({ kind: "detail", entry: feedFromActivity(lastMeal, now) }) : open({ kind: "meal" })
+          }
+          highlight={meal?.due}
+          extra={
+            meal &&
+            (meal.due ? (
+              <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                <AlarmClock className="size-3.5 shrink-0 text-activity" /> {meal.name} due · {meal.time}
+              </span>
+            ) : (
+              <>
+                Next · {meal.name} {meal.time}
+              </>
+            ))
+          }
         />
         <LastCard
           kind="toilet"

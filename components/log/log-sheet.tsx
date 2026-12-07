@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Clock, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet } from "@/components/ui/sheet";
@@ -26,7 +26,7 @@ import {
 } from "@/lib/domain";
 import { useMembers } from "@/lib/hooks";
 import { deletePhoto } from "@/lib/media";
-import { deleteRow, getRow, restoreRow, useRows } from "@/lib/store";
+import { deleteRow, getRow, restoreRow, useRows, useStore } from "@/lib/store";
 import { dayKey, fmtDate, fmtDateTime, fmtDuration, fmtTime, minutesBetween } from "@/lib/time";
 import type {
   Activity,
@@ -81,6 +81,19 @@ export function LogSheetProvider({ children }: { children: ReactNode }) {
   }, []);
   const close = useCallback(() => setOpen(false), []);
   const value = useMemo(() => ({ open: show, close }), [show, close]);
+
+  // Tapping a meal or weigh-in alert opens RALPH at ?log=meal or ?log=weight: open that form once
+  // the data is in, and take the request out of the address so a reload doesn't open it again.
+  const status = useStore((s) => s.status);
+  useEffect(() => {
+    if (status !== "ready") return;
+    const url = new URL(window.location.href);
+    const kind = url.searchParams.get("log");
+    if (kind !== "meal" && kind !== "weight") return;
+    url.searchParams.delete("log");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    show({ kind });
+  }, [status, show]);
 
   let title = "";
   let body: ReactNode = null;

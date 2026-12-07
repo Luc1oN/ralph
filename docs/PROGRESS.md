@@ -53,6 +53,52 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 
 ## Log
 
+### 2026-12-07 — Meal times, missed-meal nudges, weekly weigh-in and early reminder alerts
+
+- **What it does:** Settings → Routine has two new screens:
+  - **Meal times:** 2–4 meals a day with their times (named Breakfast / Lunch / Afternoon meal / Dinner).
+    It replaces "Meals a day" in Ralph's profile. Options:
+    - "Alert at meal times": skipped if he's already been fed.
+    - "Nudge if a meal isn't logged": 30 minutes after the meal time.
+  - **Weekly weigh-in:** a day and time; the alert is skipped if he was weighed in the past week.
+  - Meal alerts open the meal form (`?log=meal`), weigh-in alerts the weight form (`?log=weight`).
+  - Each reminder now has a **Phone alert** choice: on time, 1 hour before, or 1 day before.
+  - Home's Last meal card shows "⏰ Dinner due · 17:30" (amber) when a meal is overdue, or the next meal.
+- **Shared, not per phone:** these settings live on the pet, so every phone in the household with
+  notifications on gets them. All off by default.
+- **"Already fed":**
+  - A meal counts as fed if any meal was logged since halfway back to the previous meal time, at most
+    3 hours before.
+  - The same rule is used in `ralph_private.routine_due()` and in `mealHint()` (`lib/routine.ts`).
+  - Alerts go out up to 30 min late (cron hiccups) but never for times before the settings were saved.
+- **How:**
+  - Migration `20261207000200_ralph_routine_alerts.sql` adds:
+    - columns on `pets`: `meal_times`, `meal_alerts`, `meal_missed_alerts`, `weigh_in_*`;
+    - `reminders.alert_before_minutes`;
+    - `ralph_private.push_routine_sent`, which stops repeats.
+  - `push_due()` applies the lead time, `routine_due()` lists routine alerts, and `push_tick()` /
+    `ralph_push_claim_due()` handle both kinds.
+  - The Edge Function is unchanged. Reminder alerts now say "Due tomorrow at 09:00" when sent a day early.
+- **Verified:**
+  - DB checks, all rolled back, covering:
+    - breakfast, lunch and dinner at their times;
+    - missed meal only when nothing was logged;
+    - fed early, so no alert;
+    - dinner at 23:50 caught after midnight;
+    - weigh-in due, or skipped after a recent weigh-in;
+    - alerts switched off, and already-sent alerts not repeated;
+    - reminder lead times and alert wording.
+  - Logic tests 45/45 (meal names and times, Home hint incl. clock change, weigh-in label).
+  - End to end on a throwaway household against Mozilla's push service, sent by the cron job:
+    - "Lunch not logged yet", with no stale alert for earlier times;
+    - "Dinner time for Ralph";
+    - "Vet check-up · Due tomorrow at …" a day early.
+  - In the app, the `?log=meal` link opened the meal form, and Home showed "Dinner due" then "Next ·
+    Breakfast".
+  - iPhone Simulator: Routine card, Meal times sheet with the iOS time wheel, weigh-in day chips, save,
+    and the reminder form's Phone alert chips. Time values are now centred where the box asks for it.
+  - The test household and its users were removed; sign-ups stay closed.
+
 ### 2026-12-07 — Phone reminders (Web Push)
 
 - **What it does:** a phone with notifications turned on (Settings → Notifications) gets an alert when a

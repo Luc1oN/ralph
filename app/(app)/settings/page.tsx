@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { ExportCard } from "@/components/export-card";
 import { PushSettings } from "@/components/push-settings";
+import { RoutineCard } from "@/components/routine-settings";
 import { Button } from "@/components/ui/button";
 import { Card, PageTitle, SectionHeader } from "@/components/ui/card";
 import { ChoiceChips } from "@/components/ui/chips";
@@ -121,6 +122,14 @@ export default function SettingsPage() {
           </div>
         </Card>
       </section>
+
+      {/* Routine: meal times and weigh-in day, with their phone alerts */}
+      {pet && (
+        <section>
+          <SectionHeader title="Routine" />
+          <RoutineCard pet={pet} />
+        </section>
+      )}
 
       {/* Household */}
       <section>
@@ -526,7 +535,6 @@ function ProfileForm({ pet, onDone }: { pet: Pet; onDone: () => void }) {
     date_joined: pet.date_joined ?? "",
     food_brand: pet.food_brand ?? "",
     food_per_meal_g: pet.food_per_meal_g ? String(pet.food_per_meal_g) : "",
-    meals_per_day: pet.meals_per_day,
     training_goal_per_day: pet.training_goal_per_day,
     notes: pet.notes ?? "",
   });
@@ -557,7 +565,6 @@ function ProfileForm({ pet, onDone }: { pet: Pet; onDone: () => void }) {
         date_joined: f.date_joined || null,
         food_brand: f.food_brand.trim() || null,
         food_per_meal_g: f.food_per_meal_g ? Number(f.food_per_meal_g) : null,
-        meals_per_day: f.meals_per_day,
         training_goal_per_day: f.training_goal_per_day,
         notes: f.notes.trim() || null,
         ...(uploaded ? { photo_path: uploaded } : {}),
@@ -636,15 +643,12 @@ function ProfileForm({ pet, onDone }: { pet: Pet; onDone: () => void }) {
           <Input type="date" value={f.date_joined} max={todayKey()} onChange={(e) => set("date_joined", clampDay(e.target.value, todayKey()))} />
         </Field>
       </div>
-      <Field label="Food">
-        <Input value={f.food_brand} maxLength={80} onChange={(e) => set("food_brand", e.target.value)} />
-      </Field>
       <div className="grid grid-cols-2 gap-3">
+        <Field label="Food">
+          <Input value={f.food_brand} maxLength={80} onChange={(e) => set("food_brand", e.target.value)} />
+        </Field>
         <Field label="Grams per meal">
           <Input inputMode="numeric" value={f.food_per_meal_g} onChange={(e) => set("food_per_meal_g", e.target.value.replace(/[^0-9]/g, ""))} />
-        </Field>
-        <Field label="Meals a day">
-          <ChoiceChips columns={3} size="sm" options={[2, 3, 4].map((n) => ({ value: n, label: String(n) }))} value={f.meals_per_day} onChange={(v) => v && set("meals_per_day", v)} />
         </Field>
       </div>
       <Field label="Daily training goal" hint="Short sessions a day — used for the ring on Home.">

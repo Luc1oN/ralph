@@ -21,7 +21,7 @@ export function ChoiceChips<T extends string | number>({
   value: T | undefined | null;
   onChange: (value: T | undefined) => void;
   allowEmpty?: boolean;
-  columns?: 2 | 3 | 4;
+  columns?: 2 | 3 | 4 | 7;
   size?: "sm" | "md";
   className?: string;
   name?: string;
@@ -35,6 +35,7 @@ export function ChoiceChips<T extends string | number>({
         columns === 2 && "grid-cols-2",
         columns === 3 && "grid-cols-3",
         columns === 4 && "grid-cols-4",
+        columns === 7 && "grid-cols-7 gap-1.5",
         className,
       )}
     >
@@ -50,6 +51,7 @@ export function ChoiceChips<T extends string | number>({
             className={cn(
               "press inline-flex items-center justify-center gap-1.5 rounded-2xl border text-center font-medium",
               size === "md" ? "min-h-12 px-4 text-[15px]" : "min-h-10 px-3.5 text-sm",
+              columns === 7 && "px-0",
               selected
                 ? "border-primary bg-primary text-primary-foreground shadow-[0_6px_14px_-8px_rgb(154_119_90/0.9)]"
                 : "border-border bg-card text-foreground hover:border-secondary",

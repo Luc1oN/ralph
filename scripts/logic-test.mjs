@@ -18,6 +18,7 @@ const S = await jiti.import(ROOT + "/lib/sleep.ts");
 const ST = await jiti.import(ROOT + "/lib/stats.ts");
 const D = await jiti.import(ROOT + "/lib/domain.ts");
 const W = await jiti.import(ROOT + "/supabase/functions/ralph-push/webpush.ts");
+const RT = await jiti.import(ROOT + "/lib/routine.ts");
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("  ✓", name); };
@@ -413,4 +414,49 @@ ok("base64 helpers read padded and url-safe forms alike", () => {
   assert.deepEqual([...W.unb64u("-_8")], [251, 255]);
   assert.equal(W.b64u(new Uint8Array([251, 255])), "-_8");
 });
+
+console.log("\nRoutine: meal times and weigh-in");
+{
+  const fed = (id, when) => A(id, "meal", when, { meal_type: "breakfast" });
+  const times = ["17:30:00", "07:30:00", "12:30:00"]; // as the database returns them, any order
+  ok("meal names follow the order of the day, like the server's", () => {
+    assert.deepEqual([0, 1, 2].map((i) => RT.mealSlotName(i, 3)), ["Breakfast", "Lunch", "Dinner"]);
+    assert.deepEqual([0, 1].map((i) => RT.mealSlotName(i, 2)), ["Breakfast", "Dinner"]);
+    assert.deepEqual([0, 1, 2, 3].map((i) => RT.mealSlotName(i, 4)), ["Breakfast", "Lunch", "Afternoon meal", "Dinner"]);
+    assert.deepEqual(RT.sortedMealTimes(times), ["07:30", "12:30", "17:30"]);
+  });
+  ok("changing meals a day starts from sensible times, keeping saved ones when the count matches", () => {
+    assert.deepEqual(RT.mealTimesFor(3, times), ["07:30", "12:30", "17:30"]);
+    assert.deepEqual(RT.mealTimesFor(4, times), ["07:00", "11:00", "15:00", "19:00"]);
+    assert.deepEqual(RT.mealTimesFor(2, []), ["08:00", "17:00"]);
+  });
+  ok("Home shows the next meal, or the one that's due if it hasn't been logged", () => {
+    assert.equal(RT.mealHint([], [], at("2026-12-02T09:00")), null);
+    assert.deepEqual(RT.mealHint(times, [], at("2026-12-02T06:00")), { name: "Breakfast", time: "07:30", due: false });
+    assert.deepEqual(RT.mealHint(times, [], at("2026-12-02T07:45")), { name: "Breakfast", time: "07:30", due: true });
+    const breakfast = [fed("m1", "2026-12-02T07:40")];
+    assert.deepEqual(RT.mealHint(times, breakfast, at("2026-12-02T07:45")), { name: "Lunch", time: "12:30", due: false });
+    // Lunch fed early counts; the card moves on to dinner.
+    const early = [...breakfast, fed("m2", "2026-12-02T12:05")];
+    assert.deepEqual(RT.mealHint(times, early, at("2026-12-02T12:20")), { name: "Dinner", time: "17:30", due: false });
+    // A missed lunch stays due until dinner's window opens (15:00), then dinner is next.
+    assert.deepEqual(RT.mealHint(times, breakfast, at("2026-12-02T14:30")), { name: "Lunch", time: "12:30", due: true });
+    assert.deepEqual(RT.mealHint(times, breakfast, at("2026-12-02T15:10")), { name: "Dinner", time: "17:30", due: false });
+    // After dinner, tomorrow's breakfast; a meal logged later than "now" doesn't count.
+    const all = [...early, fed("m3", "2026-12-02T17:35")];
+    assert.deepEqual(RT.mealHint(times, all, at("2026-12-02T21:00")), { name: "Breakfast", time: "07:30", due: false });
+    assert.deepEqual(RT.mealHint(times, [fed("x", "2026-12-02T08:00")], at("2026-12-02T07:45")), { name: "Breakfast", time: "07:30", due: true });
+  });
+  ok("meal times keep their Dublin clock time across the clock change", () => {
+    // 29 March 2026: clocks go forward at 01:00. Breakfast is still 07:30 local.
+    assert.deepEqual(RT.mealHint(times, [], at("2026-03-29T07:31")), { name: "Breakfast", time: "07:30", due: true });
+    assert.deepEqual(RT.mealHint(times, [], at("2026-03-29T07:29")), { name: "Breakfast", time: "07:30", due: false });
+  });
+  ok("weigh-in day reads naturally", () => {
+    assert.equal(RT.weighInLabel(7, "10:00:00"), "Sundays at 10:00");
+    assert.equal(RT.weighInLabel(1, "08:30"), "Mondays at 08:30");
+    assert.equal(RT.weighInLabel(null, "10:00"), null);
+  });
+}
+
 console.log(`\n${n} checks passed`);

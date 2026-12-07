@@ -22,6 +22,7 @@ import {
 } from "@/lib/domain";
 import { useActiveSkills, usePet } from "@/lib/hooks";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
+import { REMINDER_ALERTS } from "@/lib/routine";
 import { defaultSleepKind } from "@/lib/sleep";
 import { deleteRow, insertRow, updateRow, useRows, type SaveResult } from "@/lib/store";
 import { fmtDuration, fmtTime, minutesBetween, todayKey } from "@/lib/time";
@@ -35,6 +36,7 @@ import type {
   PlayDetails,
   PlayType,
   Reminder,
+  ReminderAlert,
   ReminderRepeat,
   SleepDetails,
   SleepKind,
@@ -659,6 +661,7 @@ export function ReminderForm({ edit, onDone, due: initialDue }: FormProps<Remind
   const [title, setTitle] = useState(edit?.title ?? "");
   const [due, setDue] = useState(edit?.due_at ?? initialDue ?? new Date(Date.now() + 24 * 60 * 60_000).toISOString());
   const [repeat, setRepeat] = useState<ReminderRepeat>(edit?.repeat ?? "none");
+  const [alertBefore, setAlertBefore] = useState<ReminderAlert>(edit?.alert_before_minutes ?? 0);
   const [notes, setNotes] = useState(edit?.notes ?? "");
   const { saving, error, setError, run } = useSaver(onDone);
 
@@ -686,8 +689,15 @@ export function ReminderForm({ edit, onDone, due: initialDue }: FormProps<Remind
         return run(
           () =>
             edit
-              ? updateRow("reminders", edit.id, { title: title.trim(), due_at: due, repeat, notes: notes.trim() || null })
-              : insertRow("reminders", { pet_id: pet?.id ?? null, title: title.trim(), due_at: due, repeat, notes: notes.trim() || null }),
+              ? updateRow("reminders", edit.id, { title: title.trim(), due_at: due, repeat, alert_before_minutes: alertBefore, notes: notes.trim() || null })
+              : insertRow("reminders", {
+                  pet_id: pet?.id ?? null,
+                  title: title.trim(),
+                  due_at: due,
+                  repeat,
+                  alert_before_minutes: alertBefore,
+                  notes: notes.trim() || null,
+                }),
           { message: edit ? "Reminder updated" : "Reminder added", undo: edit ? undefined : { table: "reminders" } },
         );
       }}
@@ -696,9 +706,9 @@ export function ReminderForm({ edit, onDone, due: initialDue }: FormProps<Remind
         <Input autoFocus={!edit} value={title} maxLength={80} placeholder="e.g. Worming tablet, Vet check-up" onChange={(e) => setTitle(e.target.value)} />
       </Field>
       <WhenField label="Due" value={due} onChange={setDue} quick={false} future />
-      <p className="-mt-3 mb-5 text-xs text-muted-foreground">
-        Phones with notifications turned on in Settings get an alert at this time.
-      </p>
+      <Field label="Phone alert" hint="Goes to phones with notifications turned on in Settings.">
+        <ChoiceChips size="sm" options={REMINDER_ALERTS} value={alertBefore} onChange={(v) => v != null && setAlertBefore(v)} />
+      </Field>
       <Field label="Repeats">
         <ChoiceChips columns={4} size="sm" options={REPEATS} value={repeat} onChange={(v) => v && setRepeat(v)} />
       </Field>
