@@ -1,6 +1,6 @@
 /* RALPH service worker — keeps the app shell available offline.
    Never caches Supabase traffic: the database is the source of truth. */
-const VERSION = "ralph-v1";
+const VERSION = "ralph-v2"; // bump to drop cached icons and shell
 const SCOPE = new URL(self.registration.scope).pathname; // e.g. /ralph/
 const SHELL = [SCOPE, `${SCOPE}offline.html`, `${SCOPE}manifest.webmanifest`, `${SCOPE}icons/icon-192.png`];
 

@@ -1,16 +1,18 @@
 import { cn } from "@/lib/utils";
-import { TAGLINE } from "@/lib/config";
+import { BASE_PATH, TAGLINE } from "@/lib/config";
 
-/** RALPH monogram: a soft rounded tile with a serif R. Matches the app icon. */
+/** RALPH monogram: the app icon (Ralph's face) on a soft rounded tile, so it matches the Home Screen icon.
+ *  Callers size it with size-*; any text-* classes they pass are harmless leftovers from the old "R". */
 export function Monogram({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "grid place-items-center rounded-[30%] bg-gradient-to-br from-[#9a775a] to-[#7f6047] font-display font-semibold text-white shadow-[0_10px_30px_-12px_rgb(127_96_71/0.8)]",
+        "block shrink-0 overflow-hidden rounded-[24%] bg-[#4a2e22] shadow-[0_10px_30px_-12px_rgb(56_33_26/0.8)]",
         className,
       )}
     >
-      R
+      {/* eslint-disable-next-line @next/next/no-img-element -- static export, no image optimiser */}
+      <img src={`${BASE_PATH}/icons/icon-192.png`} alt="" width={192} height={192} className="size-full" draggable={false} />
     </span>
   );
 }

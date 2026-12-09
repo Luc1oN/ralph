@@ -53,6 +53,24 @@ Resume here. Newest first. Architecture and decisions: [ARCHITECTURE.md](ARCHITE
 
 ## Log
 
+### 2026-12-09 — New app icon: Ralph's face (Shane's icon set)
+
+- Shane's icon set (a drawing of Ralph's face and red harness on brown) replaces the cream "R" tile everywhere:
+  `public/icons/` (192, 512, Apple touch 180, favicon 16 and 32), plus `public/favicon.ico`, now linked in
+  `app/layout.tsx`. The source art (`ralph-icon.svg`, `icon-1024.png`) is in `docs/icons/`.
+  `scripts/make_icons.py`, which drew the old "R", is deleted so it can't overwrite the new icons.
+- **Android maskable icons** use the same full-bleed images: even the tightest round crop (the 80% safe circle)
+  keeps the whole face and the harness tag.
+- **In-app logo:** `Monogram` (welcome/join screens, Settings, and the Home photo placeholder) now shows the
+  icon image instead of the "R", so it still matches the Home Screen icon.
+- **Service worker cache** bumped to `ralph-v2`. Icons are served cache-first, so without the bump phones
+  would have kept showing the old ones.
+- **iPhone:** iOS saves a Home Screen app's icon when it's added and never refreshes it. To see the new icon,
+  the app has to be removed and added again, which also clears that phone's sign-in.
+- **Checked:** on a local build of the site, every icon link and manifest icon returns the right size, only the
+  `ralph-v2` cache is in use, and the welcome screen looks right in light and dark. `tsc`, the 48 logic checks
+  and `next build` pass. Home and Settings weren't checked on screen (they need a household to sign into).
+
 ### 2026-12-07 — Original Home back, toilet "due out" phone alerts (Shane's requests)
 
 - **Home layout back to the original** (as before the "Quicker Home" change): the tall photo, then the

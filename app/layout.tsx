@@ -15,7 +15,10 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "RALPH", statusBarStyle: "default" },
   formatDetection: { telephone: false, email: false, address: false },
   icons: {
+    // Source art for all of these: docs/icons/ (ralph-icon.svg, icon-1024.png).
     icon: [
+      { url: `${base}/favicon.ico`, sizes: "16x16 32x32" },
+      { url: `${base}/icons/favicon-16.png`, sizes: "16x16", type: "image/png" },
       { url: `${base}/icons/favicon-32.png`, sizes: "32x32", type: "image/png" },
       { url: `${base}/icons/icon-192.png`, sizes: "192x192", type: "image/png" },
     ],
